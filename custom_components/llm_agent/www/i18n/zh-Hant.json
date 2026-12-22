@@ -332,5 +332,8 @@
   "prompts_hint": "你常用的請求。在訊息開頭輸入 / 即可選擇。只有你看得到。",
   "prompt_name": "選單中的名稱",
   "prompt_text": "請求內容",
-  "prompts_none": "你還沒有自己的提示詞。"
+  "prompts_none": "你還沒有自己的提示詞。",
+  "retry_same": "此聊天的模型",
+  "retry_other": "其他模型，僅用於這次重試",
+  "retry_changed": "這則回覆已經變更了你家中的內容。重試不會復原這些變更。"
 }

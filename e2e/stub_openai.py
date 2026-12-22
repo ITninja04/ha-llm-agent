@@ -159,7 +159,7 @@ def page_reply(user: str) -> list[dict]:
     return text(f"I can see the {name} page.")
 
 
-def reply(messages: list[dict]) -> list[dict]:
+def reply(messages: list[dict], model: str = "") -> list[dict]:
     last = messages[-1]
     user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
     if isinstance(user, list):  # a message with photos
@@ -194,6 +194,8 @@ def reply(messages: list[dict]) -> list[dict]:
         return text("Done, the test switch is on.")
     if "switch on" in user or "many steps" in user:
         return switch_on()
+    if "which model" in user:
+        return text(f"I am {model}.")
     if "slow reply" in user:
         return text("This one takes its time, word after word, until the very end.")
     if "write file" in user:
@@ -235,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
         slow = "slow reply" in json.dumps(body["messages"][-1])
-        for chunk in reply(body["messages"]):
+        for chunk in reply(body["messages"], body.get("model", "")):
             self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
             if slow:
                 self.wfile.flush()

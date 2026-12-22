@@ -332,5 +332,8 @@
   "prompts_hint": "Förfrågningar du använder ofta. Skriv / i början av ett meddelande för att välja en. Bara du ser dem.",
   "prompt_name": "Namn i menyn",
   "prompt_text": "Förfrågan",
-  "prompts_none": "Du har inga egna prompter än."
+  "prompts_none": "Du har inga egna prompter än.",
+  "retry_same": "Den här chattens modell",
+  "retry_other": "En annan modell, bara för det här försöket",
+  "retry_changed": "Det här svaret har redan ändrat något i ditt hem. Ett nytt försök ångrar inte det."
 }

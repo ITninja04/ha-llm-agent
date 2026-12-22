@@ -16,8 +16,9 @@ import { t } from "../i18n";
 import { cn } from "../lib/utils";
 import { fileOf, filesIn, photoOf, photosIn } from "./attachments";
 import { MAX_FILES, MAX_PHOTOS } from "./files";
-import { CHAT_MODES, chatModeName, fmtTokens, MEMBER_MODES, MODE_ICONS, MODEL_ROWS, modelPrice } from "./format";
+import { CHAT_MODES, chatModeName, fmtTokens, MEMBER_MODES, MODE_ICONS } from "./format";
 import { usePanel, useStore } from "./hooks";
+import { ModelRows } from "./models";
 import { FileChip, removeButton } from "./parts";
 import { SlashMenu } from "./slash";
 
@@ -373,8 +374,6 @@ function ModelList() {
   const index = useStore((s) => s.modelIndex);
   const current = useStore((s) => s.model);
   const models = store.matchingModels();
-  const row = "flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2";
-  const plain = cn(row, "cursor-default flex-wrap justify-between text-[11.5px] text-muted-foreground");
   return (
     <ul
       className={cn("models max-h-[min(360px,50vh)] text-[13px]", LIST)}
@@ -382,46 +381,14 @@ function ModelList() {
       role="listbox"
       aria-label={t("model")}
     >
-      <li className={plain} role="presentation">
-        <span>{t(query.trim() ? "models_found" : "models_suggested_first", { count: models.length })}</span>
-        <span>{t("model_price_head")}</span>
-      </li>
-      {models.slice(0, MODEL_ROWS).map((m, i) => (
-        <li
-          key={m.id}
-          id={`model-opt-${i}`}
-          role="option"
-          aria-selected={i === index}
-          className={cn(row, "cursor-pointer", i === index && "active bg-primary-soft", m.id === current && "current")}
-          // mousedown, not click: the box keeps focus, so the list stays put
-          onMouseDown={(e) => {
-            e.preventDefault();
-            store.pickModel(m.id);
-          }}
-        >
-          {m.suggested && <Icon icon="mdi:star-outline" className="flex-none text-primary" />}
-          <span
-            className={cn(
-              "label min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap",
-              m.id === current && "font-semibold",
-            )}
-          >
-            {m.label}
-            {m.label !== m.id && <span className="ml-2 font-mono text-[11.5px] text-muted-foreground">{m.id}</span>}
-          </span>
-          <span className="flex-none font-mono text-[11.5px] text-muted-foreground">{modelPrice(m)}</span>
-        </li>
-      ))}
-      {models.length > MODEL_ROWS && (
-        <li className={plain} role="presentation">
-          {t("models_more", { count: models.length - MODEL_ROWS })}
-        </li>
-      )}
-      {!models.length && (
-        <li className={plain} role="presentation">
-          {t("models_none")}
-        </li>
-      )}
+      <ModelRows
+        models={models}
+        id="model-opt"
+        index={index}
+        current={current}
+        searching={!!query.trim()}
+        onPick={(id) => store.pickModel(id)}
+      />
     </ul>
   );
 }

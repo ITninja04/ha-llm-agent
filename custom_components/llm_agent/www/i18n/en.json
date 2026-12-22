@@ -332,5 +332,8 @@
   "prompts_hint": "Requests you use often. Type / at the start of a message to pick one. Only you see them.",
   "prompt_name": "Name in the menu",
   "prompt_text": "The request",
-  "prompts_none": "You have no prompts of your own yet."
+  "prompts_none": "You have no prompts of your own yet.",
+  "retry_same": "This chat's model",
+  "retry_other": "Another model, for this retry only",
+  "retry_changed": "This reply already changed something in your home. A retry does not undo it."
 }

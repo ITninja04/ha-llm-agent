@@ -14,7 +14,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Answer, Item } from "../types";
 import { filesIn, fromFile, fromPhoto, photosIn } from "./attachments";
 import { usePanel, useStore } from "./hooks";
-import { wordsOf } from "./store";
+import { type OneModel, wordsOf } from "./store";
 
 /** The items that make one runtime message: a sent message, a notice, or everything the
  * assistant said and did between two of those. */
@@ -171,7 +171,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     isRunning: running,
     onNew: async (m) => queue.enqueue(m),
     queue,
-    onReload: () => store.retry(),
+    onReload: (_parent, config) => store.retry(config.runConfig?.custom?.["use"] as OneModel | undefined),
     onCancel: () => store.stop(),
     // toPart puts the item's place in front of its id
     onAddToolResult: (r) => store.answerQuestion(r.toolCallId.replace(/^\d+:/, ""), r.result as unknown as Answer),

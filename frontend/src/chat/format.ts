@@ -195,6 +195,7 @@ export function toItems(messages: StoredMessage[]): Item[] {
         preview: m.preview,
         snapshotId: m.snapshot_id,
         undone: m.undone,
+        changed: m.ok && !!m.decision,
         review: m.review ?? undefined,
         question: m.question,
       });

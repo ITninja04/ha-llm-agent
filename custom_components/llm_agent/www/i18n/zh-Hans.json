@@ -332,5 +332,8 @@
   "prompts_hint": "你常用的请求。在消息开头输入 / 即可选择。只有你能看到。",
   "prompt_name": "菜单中的名称",
   "prompt_text": "请求内容",
-  "prompts_none": "你还没有自己的提示词。"
+  "prompts_none": "你还没有自己的提示词。",
+  "retry_same": "此聊天的模型",
+  "retry_other": "其他模型，仅用于这次重试",
+  "retry_changed": "这条回复已经更改了你家中的内容。重试不会撤销这些更改。"
 }

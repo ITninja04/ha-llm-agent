@@ -332,5 +332,8 @@
   "prompts_hint": "Richieste che usi spesso. Scrivi / all'inizio di un messaggio per sceglierne una. Le vedi solo tu.",
   "prompt_name": "Nome nel menu",
   "prompt_text": "La richiesta",
-  "prompts_none": "Non hai ancora prompt tuoi."
+  "prompts_none": "Non hai ancora prompt tuoi.",
+  "retry_same": "Il modello di questa chat",
+  "retry_other": "Un altro modello, solo per questo tentativo",
+  "retry_changed": "Questa risposta ha già cambiato qualcosa in casa tua. Riprovare non lo annulla."
 }

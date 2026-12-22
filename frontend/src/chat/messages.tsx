@@ -23,12 +23,13 @@ import { useGroup, usePanel, useStore } from "./hooks";
 import { Elapsed, FileChip, Mark } from "./parts";
 import { hasPart, isBlank, roleOf } from "./runtime";
 import { QuestionCard } from "./question";
+import { RetryMenu } from "./retry";
 import { Status, type Tool, ToolCard } from "./tool";
 
 type Of<K extends Item["kind"]> = Extract<Item, { kind: K }>;
 
 const ACTIONS =
-  "msg-actions flex gap-0.5 opacity-0 transition-opacity duration-[120ms] group-hover/row:opacity-100 focus-within:opacity-100 touch:opacity-100 narrow:opacity-100";
+  "msg-actions flex gap-0.5 opacity-0 transition-opacity duration-[120ms] group-hover/row:opacity-100 focus-within:opacity-100 has-[[data-popup-open]]:opacity-100 touch:opacity-100 narrow:opacity-100";
 
 export function Messages() {
   return <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage, SystemMessage }} />;
@@ -40,7 +41,7 @@ function UserMessage() {
   const idx = group?.start ?? -1;
   const edited = useStore((s) => s.editAt === idx);
   const canEdit = useStore((s) => !!s.convId && !s.running && !s.queued.length);
-  const isLast = useStore((s) => s.lastUserIndex() === idx);
+  const retry = useStore((s) => s.retryAt() === idx);
   if (!group) return null;
   const item = group.items[0] as Of<"user">;
   const sent = !!item.images?.length || !!item.photos || !!item.files?.length;
@@ -56,14 +57,7 @@ function UserMessage() {
         {canEdit && (
           <div className={ACTIONS}>
             <IconButton icon="mdi:pencil-outline" label={t("edit")} className="p-[5px]" onClick={() => store.edit(idx)} />
-            {isLast && (
-              <IconButton
-                icon="mdi:refresh"
-                label={t("retry")}
-                className="p-[5px]"
-                onClick={() => store.runtime?.thread.startRun({ parentId: `m${groupNumber(store.items, idx)}` })}
-              />
-            )}
+            {retry && <RetryMenu />}
           </div>
         )}
         <div
@@ -118,14 +112,6 @@ function UserMessage() {
       </div>
     </MessagePrimitive.Root>
   );
-}
-
-/** Which message of the runtime's the item at `idx` starts (see groupItems). */
-function groupNumber(items: Item[], idx: number): number {
-  const said = (i: Item | undefined) => !!i && roleOf(i) === "assistant";
-  let n = 0;
-  for (let i = 1; i <= idx; i++) if (!said(items[i]) || !said(items[i - 1])) n++;
-  return n;
 }
 
 function SystemMessage() {
@@ -293,6 +279,7 @@ function ReplyRow(p: { item: Item; idx: number; part: number; first: boolean; sp
   const last = useStore((s) => s.items.length - 1 === p.idx);
   const running = useStore((s) => s.running);
   const planning = useStore((s) => s.chatMode === "planning");
+  const retry = useStore((s) => s.retryAt() === p.idx);
   if (p.part < 0 && !(last && running)) return null;
   const text = p.item.kind === "assistant" ? p.item.text : undefined;
   return (
@@ -314,6 +301,7 @@ function ReplyRow(p: { item: Item; idx: number; part: number; first: boolean; sp
       {p.part >= 0 && text !== undefined && !(last && running) && (
         <div className={cn(ACTIONS, "acts -mt-2.5 -ml-[5px] basis-full")}>
           <CopyButton text={text} />
+          {retry && <RetryMenu />}
         </div>
       )}
     </div>

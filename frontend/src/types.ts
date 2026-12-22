@@ -134,6 +134,8 @@ export type Item =
       preview?: string;
       snapshotId?: string | null;
       undone?: boolean;
+      /** It ran, and it was not a read. */
+      changed?: boolean;
       approval?: Approval;
       review?: ReviewVerdict;
       reviewing?: boolean;
@@ -245,6 +247,7 @@ export type ChatEvent =
       type: "tool_result";
       call_id: string;
       ok: boolean;
+      changed: boolean;
       summary: string;
       snapshot_id: string | null;
       preview: string;

@@ -332,5 +332,8 @@
   "prompts_hint": "Peticiones que usas a menudo. Escribe / al principio de un mensaje para elegir una. Solo tú las ves.",
   "prompt_name": "Nombre en el menú",
   "prompt_text": "La petición",
-  "prompts_none": "Todavía no tienes prompts propios."
+  "prompts_none": "Todavía no tienes prompts propios.",
+  "retry_same": "El modelo de este chat",
+  "retry_other": "Otro modelo, solo para este reintento",
+  "retry_changed": "Esta respuesta ya cambió algo en tu casa. Reintentar no lo deshace."
 }

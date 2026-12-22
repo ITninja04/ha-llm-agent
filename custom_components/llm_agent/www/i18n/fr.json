@@ -332,5 +332,8 @@
   "prompts_hint": "Les demandes que vous utilisez souvent. Tapez / au début d'un message pour en choisir une. Vous seul les voyez.",
   "prompt_name": "Nom dans le menu",
   "prompt_text": "La demande",
-  "prompts_none": "Vous n'avez pas encore de prompts."
+  "prompts_none": "Vous n'avez pas encore de prompts.",
+  "retry_same": "Le modèle de ce chat",
+  "retry_other": "Un autre modèle, pour cet essai seulement",
+  "retry_changed": "Cette réponse a déjà changé quelque chose chez vous. Réessayer ne l'annule pas."
 }
