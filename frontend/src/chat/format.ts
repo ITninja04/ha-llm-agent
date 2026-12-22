@@ -198,6 +198,7 @@ export function toItems(messages: StoredMessage[]): Item[] {
         changed: m.ok && !!m.decision,
         review: m.review ?? undefined,
         question: m.question,
+        sources: m.sources,
       });
     }
     if (m.role !== "user") for (const n of m.manager ?? []) items.push({ kind: "notice", ...n });

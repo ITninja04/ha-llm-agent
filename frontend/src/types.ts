@@ -136,6 +136,8 @@ export type Item =
       undone?: boolean;
       /** It ran, and it was not a read. */
       changed?: boolean;
+      /** The web pages it read. */
+      sources?: PageSource[];
       approval?: Approval;
       review?: ReviewVerdict;
       reviewing?: boolean;
@@ -161,6 +163,12 @@ export interface Question {
   allow_text: boolean;
   choice?: number;
   text?: string;
+}
+
+/** A web page as it named itself. Both are the page's own, so neither is to be trusted. */
+export interface PageSource {
+  title: string;
+  url: string;
 }
 
 /** A request the person saved for the "/" menu. */
@@ -212,6 +220,7 @@ export type StoredMessage =
       review?: ReviewVerdict | null;
       preview: string;
       question?: Question;
+      sources?: PageSource[];
       manager?: Note[];
     };
 
@@ -254,6 +263,7 @@ export type ChatEvent =
       review?: ReviewVerdict | null;
       image?: string | null;
       question?: Question | null;
+      sources?: PageSource[] | null;
     }
   | { type: "question"; call_id: string; question: Question }
   | { type: "review_start"; call_id: string; model: string }

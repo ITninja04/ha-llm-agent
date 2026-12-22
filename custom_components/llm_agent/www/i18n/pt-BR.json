@@ -335,5 +335,7 @@
   "prompts_none": "Você ainda não tem prompts próprios.",
   "retry_same": "O modelo deste chat",
   "retry_other": "Outro modelo, só nesta tentativa",
-  "retry_changed": "Esta resposta já mudou algo na sua casa. Tentar de novo não desfaz isso."
+  "retry_changed": "Esta resposta já mudou algo na sua casa. Tentar de novo não desfaz isso.",
+  "pages_read": "Páginas lidas",
+  "pages_more": "Mais {count}"
 }

@@ -194,6 +194,9 @@ class ToolOutput:
     untrusted: bool = False
     # A question that was shown to the person, with their answer (tools/ask.py)
     question: dict[str, Any] | None = None
+    # Web pages this result was read from, {"title", "url"}, for the links under the answer.
+    # Separate from the data, whose start is all the panel gets of a long result.
+    sources: list[dict[str, str]] | None = None
 
 
 @dataclass(slots=True)

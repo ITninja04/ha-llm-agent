@@ -11,7 +11,8 @@ import {
   useExternalStoreRuntime,
 } from "@assistant-ui/react";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
-import type { Answer, Item } from "../types";
+import { webAddress } from "../components/assistant-ui/sources";
+import type { Answer, Item, PageSource } from "../types";
 import { filesIn, fromFile, fromPhoto, photosIn } from "./attachments";
 import { usePanel, useStore } from "./hooks";
 import { type OneModel, wordsOf } from "./store";
@@ -64,6 +65,18 @@ export const isBlank = (item: Item): boolean => item.kind === "assistant" && !it
 export const hasPart = (item: Item): boolean =>
   item.kind === "tool" || (item.kind === "assistant" && !isBlank(item));
 
+/** The web pages read in a reply, each once. */
+export function pagesRead(items: readonly Item[]): PageSource[] {
+  const pages = new Map<string, PageSource>();
+  for (const item of items)
+    if (item.kind === "tool")
+      for (const page of item.sources ?? []) {
+        const url = webAddress(page.url)?.href;
+        if (url && !pages.has(url)) pages.set(url, { title: page.title, url });
+      }
+  return [...pages.values()];
+}
+
 type Part = Exclude<ThreadMessageLike["content"], string>[number];
 
 function toPart(item: Item, at: number): Part[] {
@@ -104,7 +117,9 @@ function toMessage(group: Group, n: number): ThreadMessageLike {
       })),
     };
   }
-  return { ...base, content: group.items.flatMap((item, i) => toPart(item, group.start + i)) };
+  // The pages come last, so the items' own parts keep their numbers.
+  const pages = pagesRead(group.items).map((p) => ({ type: "source" as const, sourceType: "url" as const, id: p.url, ...p }));
+  return { ...base, content: [...group.items.flatMap((item, i) => toPart(item, group.start + i)), ...pages] };
 }
 
 type Queue = NonNullable<ExternalStoreAdapter<Group>["queue"]>;

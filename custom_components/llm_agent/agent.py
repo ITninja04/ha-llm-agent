@@ -1371,6 +1371,7 @@ class ChatRun:
                     "snapshot_id": meta.get("snapshot_id"),
                     "review": meta.get("review"),
                     "question": meta.get("question"),
+                    "sources": meta.get("sources"),
                     "preview": text[:1500],
                     "image": (
                         f"data:{images[0]['media_type']};base64,{images[0]['data']}"
@@ -1723,6 +1724,7 @@ class ChatRun:
             review=_review_meta(verdict),
             images=out.images or None,
             question=out.question,
+            sources=out.sources,
         )
         # a picture is never "the same", and neither is what a person answers
         if repeat_key is not None and not out.images and not out.question:

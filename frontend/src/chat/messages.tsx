@@ -6,6 +6,7 @@ import {
   type TextMessagePartProps,
   ThreadPrimitive,
   type ToolCallMessagePartProps,
+  useAuiState,
 } from "@assistant-ui/react";
 import { type ReactNode, useState } from "react";
 import { Button } from "../components/ui/button";
@@ -17,11 +18,12 @@ import { renderMarkdown } from "../markdown";
 import { withChips } from "../mentions";
 import type { Item } from "../types";
 import { fileOf, photoOf } from "./attachments";
+import { Source } from "../components/assistant-ui/sources";
 import { Badge } from "../components/ui/badge";
 import { argsLine, CONTINUABLE, photoCount, toolIcon, toolLabel } from "./format";
 import { useGroup, usePanel, useStore } from "./hooks";
 import { Elapsed, FileChip, Mark } from "./parts";
-import { hasPart, isBlank, roleOf } from "./runtime";
+import { hasPart, isBlank, pagesRead } from "./runtime";
 import { QuestionCard } from "./question";
 import { RetryMenu } from "./retry";
 import { Status, type Tool, ToolCard } from "./tool";
@@ -162,6 +164,10 @@ function NoticeText({ item }: { item: Of<"notice"> }) {
 
 function AssistantMessage() {
   const group = useGroup();
+  // Asked of the runtime and not of the store, which is a step ahead of it. A reply drawn
+  // between the two asks for parts the runtime does not have yet, and that throws and
+  // takes the whole panel down (seen in CI, 2026-12-22).
+  const writing = useAuiState((s) => ["running", "requires-action"].includes(s.message.status?.type ?? ""));
   if (!group) return null; // the runtime's own stand-in for a reply; ours is a blank item
   let parts = 0;
   const part = group.items.map((item) => (hasPart(item) ? parts++ : -1));
@@ -209,7 +215,33 @@ function AssistantMessage() {
     }
   });
   flush();
+  const pages = pagesRead(group.items).length;
+  if (pages && !writing && group.items.some((i) => i.kind === "assistant" && i.text)) rows.push(<Pages key="pages" from={parts} count={pages} />);
   return <MessagePrimitive.Root className="contents">{rows}</MessagePrimitive.Root>;
+}
+
+/** How many links stand under an answer before the rest are folded away. */
+const PAGES = 4;
+
+/** Links to the pages the answer was written from. `from` is the first one's part. */
+function Pages({ from, count }: { from: number; count: number }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? count : Math.min(count, PAGES);
+  return (
+    <div className="pl-10 narrow:pl-0">
+      <div role="group" aria-label={t("pages_read")} className="sources -mt-1 flex flex-wrap items-center gap-1.5">
+        <span className="text-[12.5px] text-muted-foreground">{t("pages_read")}</span>
+        {Array.from({ length: shown }, (_, i) => (
+          <MessagePrimitive.PartByIndex key={i} index={from + i} components={PARTS} />
+        ))}
+        {shown < count && (
+          <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
+            {t("pages_more", { count: count - shown })}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 type Step = Tool | Of<"notice">;
@@ -366,4 +398,4 @@ function ToolPart(p: ToolCallMessagePartProps) {
   );
 }
 
-const PARTS = { Text: TextPart, tools: { Override: ToolPart } };
+const PARTS = { Text: TextPart, Source, tools: { Override: ToolPart } };

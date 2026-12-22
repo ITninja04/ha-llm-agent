@@ -335,5 +335,7 @@
   "prompts_none": "Je hebt nog geen eigen prompts.",
   "retry_same": "Het model van deze chat",
   "retry_other": "Een ander model, alleen voor deze poging",
-  "retry_changed": "Dit antwoord heeft al iets in je huis veranderd. Opnieuw proberen maakt dat niet ongedaan."
+  "retry_changed": "Dit antwoord heeft al iets in je huis veranderd. Opnieuw proberen maakt dat niet ongedaan.",
+  "pages_read": "Gelezen pagina's",
+  "pages_more": "Nog {count}"
 }

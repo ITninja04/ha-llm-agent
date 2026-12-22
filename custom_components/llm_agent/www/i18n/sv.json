@@ -335,5 +335,7 @@
   "prompts_none": "Du har inga egna prompter än.",
   "retry_same": "Den här chattens modell",
   "retry_other": "En annan modell, bara för det här försöket",
-  "retry_changed": "Det här svaret har redan ändrat något i ditt hem. Ett nytt försök ångrar inte det."
+  "retry_changed": "Det här svaret har redan ändrat något i ditt hem. Ett nytt försök ångrar inte det.",
+  "pages_read": "Lästa sidor",
+  "pages_more": "{count} till"
 }

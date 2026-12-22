@@ -159,6 +159,8 @@ In the panel:
   on, unavailable devices, energy this week, and requests you saved yourself under **Your
   prompts**. Picking one fills the box, so you can change it before you send. Each person
   has their own.
+- The web pages it read for an answer are linked under it. Search results it did not open
+  are not listed.
 - **Retry** under a reply runs your last message again, with this chat's model or with
   another one for that retry only. It says so when the reply already changed something in
   your home, because a retry does not undo that.
@@ -718,6 +720,9 @@ The full plan is in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
   of steps: it is inside the run, in its place. A note where the Manager stepped in stays
   outside. A tool of an MCP server shows without the server's id. The chat leaves a lost
   connection to Home Assistant's own message.
+- **0.15.0 (released):** the AI can ask one question with answers to tap. Type `/` for
+  shortcuts and your own saved requests. Retry is under the reply and can use another
+  model for that one time. The web pages read for an answer are linked under it.
 - **1.0:** a default HACS store listing, translations and accessibility, and a docs site.
 - **Backlog:** more languages (panel, replies, right-to-left), accessibility (keyboard,
   screen readers, contrast, reduced motion, voice), and web research extras.
