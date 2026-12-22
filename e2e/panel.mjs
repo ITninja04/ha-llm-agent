@@ -2,7 +2,8 @@
 // Usage: node panel.mjs <ha-url> <tokens-json-file> <config-dir> [screenshot-dir]
 import { readFileSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { deflateSync, crc32 } from "node:zlib";
+import { get } from "node:http";
+import { deflateSync, crc32, gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import { composer, formattingSteps } from "./composer.mjs";
 import { settingsSteps } from "./settings.mjs";
@@ -41,10 +42,29 @@ const { box, value, fill } = composer(page, panel);
 await box.waitFor({ timeout: 60000 });
 await panel.locator(".welcome h2").waitFor();
 
-// 0. Home Assistant serves the bundle of this checkout, not a copy left by something else
-const here = readFileSync(new URL("../custom_components/llm_agent/www/llm-agent-panel.js", import.meta.url), "utf8");
-if ((await (await fetch(`${ha}/llm_agent_static/llm-agent-panel.js`)).text()) !== here)
-  fail("Home Assistant is serving another panel bundle than the one in this checkout");
+// 0. Home Assistant sends the bundles of this checkout, compressed to a browser that takes
+// gzip and plain to one that does not. Asked with node:http because fetch unpacks by itself.
+const served = (name, encoding) =>
+  new Promise((resolve, reject) =>
+    get(`${ha}/llm_agent_static/${name}`, { headers: { "accept-encoding": encoding } }, (r) => {
+      const parts = [];
+      r.on("data", (d) => parts.push(d));
+      r.on("end", () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(parts) }));
+    }).on("error", reject),
+  );
+for (const name of ["llm-agent-panel.js", "llm-agent-float.js", "llm-agent-float-window.js"]) {
+  const here = readFileSync(new URL(`../custom_components/llm_agent/www/${name}`, import.meta.url));
+  const packed = await served(name, "gzip, deflate");
+  const plain = await served(name, "identity");
+  for (const r of [packed, plain])
+    if (r.status !== 200 || !/^(text|application)\/javascript/.test(r.headers["content-type"] ?? ""))
+      await fail(`${name} served as ${r.status} ${r.headers["content-type"]}`);
+  if (packed.headers["content-encoding"] !== "gzip") await fail(`${name} is not sent compressed`);
+  if (!gunzipSync(packed.body).equals(here)) await fail(`${name}: the compressed copy sent is not this checkout's`);
+  if (plain.headers["content-encoding"]) await fail(`${name} is sent compressed to a client that cannot unpack it`);
+  if (!plain.body.equals(here)) await fail(`${name}: the plain file sent is not this checkout's`);
+  console.log(`${name}: ${packed.body.length} bytes compressed, ${plain.body.length} plain, ${packed.headers["content-type"]}`);
+}
 
 // 1. device control runs without approval in the default mode
 await fill("please switch on the test switch");

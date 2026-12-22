@@ -88,6 +88,13 @@ jobs:
         run: |
           git diff --exit-code -- custom_components/llm_agent/www
           test -z "$(git status --porcelain -- custom_components/llm_agent/www)" || { git status --short; exit 1; }
+      - name: Every compressed bundle unpacks to exactly its bundle
+        # Home Assistant prefers the .gz over the file, so a stale one would go on serving
+        # an old panel with nothing to show for it.
+        run: |
+          cd custom_components/llm_agent/www
+          for js in *.js; do gunzip -c "$js.gz" | cmp - "$js"; done
+          for gz in *.gz; do test -f "${gz%.gz}" || { echo "$gz has no file"; exit 1; }; done
       - name: Panel grows by at most 8 KiB in one change
         # Size matters here only when something big slips in: an accidentally bundled
         # library adds 8 kB or more gzipped, while a feature adds one or two. So the

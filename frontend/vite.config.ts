@@ -1,8 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
+import { compressedCopy } from "./compressed-copy.ts";
 
 /** Tailwind gives its internal variables (--tw-shadow, --tw-translate-x) their starting
  * values with @property, and browsers ignore @property inside a shadow root, which is
@@ -25,25 +23,6 @@ function shadowRootProperties(): Plugin {
         });
       }
       if (changed !== 1) this.error(`expected one @layer properties fallback in the CSS, found ${changed}`);
-    },
-  };
-}
-
-/** Home Assistant does not compress an integration's files, but it sends a .gz lying next
- * to one to every browser that accepts it. Measured 2026-12-22 in e2e: without it the
- * panel is 1077 kB on the wire, over a second more on 4G than the version before React.
- * An existing copy with the same content is left alone, because zlib versions compress
- * the same bytes differently and CI compares the committed files with a fresh build. */
-function compressedCopy(): Plugin {
-  return {
-    name: "compressed-copy",
-    writeBundle(options, bundle) {
-      for (const name of Object.keys(bundle)) {
-        const file = join(options.dir!, name);
-        const code = readFileSync(file);
-        if (existsSync(`${file}.gz`) && gunzipSync(readFileSync(`${file}.gz`)).equals(code)) continue;
-        writeFileSync(`${file}.gz`, gzipSync(code, { level: 9 }));
-      }
     },
   };
 }
