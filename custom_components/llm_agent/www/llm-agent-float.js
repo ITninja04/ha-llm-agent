@@ -1,4 +1,4 @@
-//#region src/float.ts
+// src/float.ts
 var e = "llm-agent-float", t = "/llm-agent", n = 16, r = () => document.querySelector("home-assistant")?.hass;
 function i() {
 	try {
@@ -133,4 +133,3 @@ var l = class extends HTMLElement {
 	}
 };
 customElements.get(e) || (customElements.define(e, l), document.body.append(document.createElement(e)));
-//#endregion

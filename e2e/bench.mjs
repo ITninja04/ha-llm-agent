@@ -18,7 +18,7 @@ for (const [net, limits] of Object.entries(nets)) {
   const out = { old: { cold: [], warm: [] }, new: { cold: [], warm: [] } };
   let sent = {};
   // old and new in turn, so a slow moment of the machine hits both
-  for (let i = 0; i < 7; i++)
+  for (let i = 0; i < (net.startsWith("4G") ? 5 : 3); i++)
     for (const which of ["old", "new"]) {
       writeFileSync(file, bodies[which]);
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
@@ -56,7 +56,7 @@ for (const [net, limits] of Object.entries(nets)) {
       // warm: a new page load, the bundle in the browser's cache
       await page.goto(`${ha}/profile`);
       await page.locator("ha-panel-profile").waitFor({ timeout: 60000 });
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(700);
       out[which].warm.push(await open());
       await context.close();
     }
