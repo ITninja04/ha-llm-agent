@@ -1294,6 +1294,18 @@ class ChatRun:
             )
             return msg
 
+        # What the person typed next to Approve. Kept apart from `note`, which also holds
+        # the reasons shown on the card: those must not reach the model as their words.
+        approval_note = ""
+
+        def with_note(msg: dict[str, Any]) -> dict[str, Any]:
+            """The result as the model reads it, with the person's note after it. Added to
+            the finished message, not passed to result(), so a long output cannot cut the
+            note off and the identical-read check compares only what the tool returned."""
+            if approval_note:
+                msg["content"] += f"\n\nThe user approved this action. Their note: {approval_note}"
+            return msg
+
         tool = tools.get(call.name)
         self.emit(
             {
@@ -1547,17 +1559,22 @@ class ChatRun:
                     decision=decision,
                     review=_review_meta(verdict),
                 )
+            approval_note = note
 
         # What the call reaches can change while it waits for a person or the reviewer
         # (a device joins the targeted area): then the approval was for something else.
         if ask and _reach(tool, ctx, call.args) != reach:
-            await self._audit(call, risk, "denied", False, "targets changed", verdict)
-            return result(
-                "What this action would affect changed while it waited for approval, "
-                "so it was not run. Propose it again so it can be checked afresh.",
-                True,
-                summary="Not run: its targets changed",
-                decision="denied",
+            await self._audit(
+                call, risk, "denied", False, "targets changed", verdict, note=approval_note
+            )
+            return with_note(
+                result(
+                    "What this action would affect changed while it waited for approval, "
+                    "so it was not run. Propose it again so it can be checked afresh.",
+                    True,
+                    summary="Not run: its targets changed",
+                    decision="denied",
+                )
             )
         if tool.untrusted:
             # Set before running: even an error message can carry text from the web.
@@ -1565,16 +1582,20 @@ class ChatRun:
         try:
             out = await tool.run(ctx, call.args)
         except ToolError as err:
-            await self._audit(call, risk, decision, False, str(err), verdict)
-            return result(str(err), True, decision=decision, review=_review_meta(verdict))
+            await self._audit(call, risk, decision, False, str(err), verdict, note=approval_note)
+            return with_note(
+                result(str(err), True, decision=decision, review=_review_meta(verdict))
+            )
         except Exception as err:
             _LOGGER.exception("Tool %s failed", call.name)
-            await self._audit(call, risk, decision, False, repr(err), verdict)
-            return result(
-                f"{call.name} failed: {err!r}",
-                True,
-                decision=decision,
-                review=_review_meta(verdict),
+            await self._audit(call, risk, decision, False, repr(err), verdict, note=approval_note)
+            return with_note(
+                result(
+                    f"{call.name} failed: {err!r}",
+                    True,
+                    decision=decision,
+                    review=_review_meta(verdict),
+                )
             )
         if out.untrusted:
             self.conv["untrusted"] = True
@@ -1594,6 +1615,7 @@ class ChatRun:
                 verdict,
                 snapshot_id=out.snapshot_id,
                 rule=rule.pattern if rule_allow and decision == "auto" and rule else None,
+                note=approval_note,
             )
         msg = result(
             out.data,
@@ -1609,7 +1631,7 @@ class ChatRun:
                 msg["repeat"] = True
             else:
                 self._reads[repeat_key] = msg["content"]
-        return msg
+        return with_note(msg)
 
     def _hidden(self) -> Callable[[str], bool] | None:
         """For a member's chat: entities a deny rule names, which its tools then hide."""
@@ -1734,6 +1756,7 @@ class ChatRun:
         verdict: Review | None = None,
         snapshot_id: str | None = None,
         rule: str | None = None,
+        note: str = "",
     ) -> None:
         extra: dict[str, Any] = (
             {"reviewer": f"{verdict.model}: {verdict.decision}, {verdict.reason}"[:300]}
@@ -1745,6 +1768,8 @@ class ChatRun:
             extra["snapshot_id"] = snapshot_id
         if rule:
             extra["rule"] = rule[:200]
+        if note:  # typed next to Approve; a denial's note is its detail
+            extra["note"] = note
         await self.agent.snapshots.audit(
             {
                 **extra,
