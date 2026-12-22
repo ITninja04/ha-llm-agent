@@ -83,6 +83,4 @@ if docker logs "$NAME" 2>&1 | grep -q "Error.*llm_agent\|Traceback.*llm_agent"; 
   docker logs "$NAME" 2>&1 | grep -B2 -A20 "llm_agent" | tail -60
   echo "FAIL: errors from llm_agent in the HA log"; exit 1
 fi
-# TEMPORARY, removed before merge: load time of the released panel against this one
-node bench.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "$WORK/config" || true
 echo "screenshots: ${SHOTS:-$WORK}"

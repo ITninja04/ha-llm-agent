@@ -204,6 +204,12 @@ Why each package is there and what it costs is in `docs/dependencies.md`.
 - `components/ui/` holds the shared controls in the shadcn/ui style, on Base UI.
 - `views/` holds Changes, Notes, Usage, the integration settings and the dashboard preview.
 
+Each bundle is committed with a `.gz` beside it, written by the same build. Home Assistant
+does not compress an integration's files but sends such a copy to browsers that accept it.
+CI fails when a copy does not unpack to exactly its bundle. Opening the panel for the first
+time on a phone (4x CPU slowdown, 9 Mbit) took 853 ms in CI on 2026-12-22, against 604 ms
+for 0.12.1, and 174 ms against 97 ms once cached.
+
 Two things follow from the shadow root. The CSS is a string in the bundle, adopted by the
 root, and `vite.config.ts` rewrites one Tailwind rule that browsers ignore there. Every
 popup needs the panel's own container (`PortalContainer`): in `document.body`, where popup
