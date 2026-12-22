@@ -88,6 +88,13 @@ jobs:
         run: |
           git diff --exit-code -- custom_components/llm_agent/www
           test -z "$(git status --porcelain -- custom_components/llm_agent/www)" || { git status --short; exit 1; }
+      - name: Every compressed bundle unpacks to exactly its bundle
+        # Home Assistant prefers the .gz over the file, so a stale one would go on serving
+        # an old panel with nothing to show for it.
+        run: |
+          cd custom_components/llm_agent/www
+          for js in *.js; do gunzip -c "$js.gz" | cmp - "$js"; done
+          for gz in *.gz; do test -f "${gz%.gz}" || { echo "$gz has no file"; exit 1; }; done
       - name: Panel grows by at most 8 KiB in one change
         # Size matters here only when something big slips in: an accidentally bundled
         # library adds 8 kB or more gzipped, while a feature adds one or two. So the
@@ -97,8 +104,12 @@ jobs:
         run: |
           size=$(gzip -9c custom_components/llm_agent/www/llm-agent-panel.js | wc -c)
           base=$(git show origin/main:custom_components/llm_agent/www/llm-agent-panel.js | gzip -9c | wc -c)
+          # The panel moved to the house stack, React with assistant-ui and Base UI, on
+          # 2026-12-21 (Ozzie): growth counts from its size then, or main's if larger.
+          moved=321236
+          if [ "$base" -lt "$moved" ]; then base=$moved; fi
           delta=$((size - base))
-          echo "panel: $size bytes gzipped, main: $base, growth: $delta (limit 8192)"
+          echo "panel: $size bytes gzipped, counted from: $base, growth: $delta (limit 8192)"
           test "$delta" -le 8192
       - name: Floating chat loader stays within its size budget (6 kB gzipped)
         run: |

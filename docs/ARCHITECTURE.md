@@ -28,7 +28,7 @@ custom_components/llm_agent/
   conversation.py      Assist conversation entity (voice)
   websocket.py         admin-only WS API for the panel
   www/agent-panel.js   built frontend (committed; HACS installs from the repo)
-frontend/              SolidJS 2.0 + TypeScript source, Vite build
+frontend/              React + TypeScript + Tailwind source, Vite build
 tests/                 pytest-homeassistant-custom-component, fake provider
 .github/workflows/     CI (GitHub-hosted runners only)
 LICENSE NOTICE README.md DISCLAIMER.md hacs.json
@@ -185,22 +185,41 @@ doing less:
   minimal_response/no_attributes and downsampling.
 - Token cost: stable cached system prompt and tools (Anthropic prompt caching), the
   home summary computed once per conversation, the time in the user message.
-- The panel bundle (~40 kB gzipped) loads only when the panel is opened.
+- The panel bundle (about 320 kB gzipped) loads only when the panel is opened.
 
 ## 8. Frontend
 
-SolidJS 2.0 + TypeScript, built by Vite into one minified ES module
-(`www/llm-agent-panel.js`, about 100 kB gzipped, capped in CI). Each view is a custom
-element (same tag names as when it was Lit) rendered by the small shell in
-`element.tsx`, which turns the properties HA sets into signals and gives a view only
-the parts of `hass` it reads, so a state change elsewhere in the house redraws nothing.
+React 19 + TypeScript + Tailwind CSS 4, built by Vite into one minified ES module
+(`www/llm-agent-panel.js`, about 320 kB gzipped, its growth per change capped in CI).
+Why each package is there and what it costs is in `docs/dependencies.md`.
+
+- `panel.tsx` is the custom element Home Assistant creates. It only passes properties on
+  and draws the React panel once, into its shadow root.
+- `chat/store.ts` holds the panel's state and talks to the integration over HA's
+  WebSocket. A component reads the few values it needs (`useStore`), so a state change
+  elsewhere in the house redraws nothing.
+- `chat/runtime.tsx` feeds that state to assistant-ui, whose parts draw the thread, the
+  tool calls, the attachments and the chat list. Its hosted service is not used, and
+  nothing is sent anywhere but to Home Assistant.
+- `components/ui/` holds the shared controls in the shadcn/ui style, on Base UI.
+- `views/` holds Changes, Notes, Usage, the integration settings and the dashboard preview.
+
+Each bundle is committed with a `.gz` beside it, written by the same build. Home Assistant
+does not compress an integration's files but sends such a copy to browsers that accept it.
+CI fails when a copy does not unpack to exactly its bundle. Opening the panel for the first
+time on a phone (4x CPU slowdown, 9 Mbit) took 853 ms in CI on 2026-12-22, against 604 ms
+for 0.12.1, and 174 ms against 97 ms once cached.
+
+Two things follow from the shadow root. The CSS is a string in the bundle, adopted by the
+root, and `vite.config.ts` rewrites one Tailwind rule that browsers ignore there. Every
+popup needs the panel's own container (`PortalContainer`): in `document.body`, where popup
+libraries put them, it would have no styles.
+
 The floating chat button and window (`float.ts`, `floatwindow.ts`) are plain DOM on
-purpose: the button loads on every HA page, and Solid in it would add its runtime to
-each one. Small dependencies only: `solid-js` and `@solidjs/web`, `marked` and
-`dompurify` for safe Markdown rendering, and `tiny-markdown-editor` (its `lib/` files only, which carry no
-polyfills) so the chat box formats Markdown as it is typed. `composer.ts` wraps it to
-read the caret inside Home Assistant's shadow roots, and falls back to a plain textarea
-where the browser cannot.
+purpose: the button loads on every HA page, and React in it would be 40 times its size.
+`tiny-markdown-editor` (its `lib/` files only, which carry no polyfills) formats Markdown
+in the chat box as it is typed. `composer.ts` wraps it to read the caret inside Home
+Assistant's shadow roots, and falls back to a plain textarea where the browser cannot.
 
 Features:
 - conversation list (new, rename, delete)

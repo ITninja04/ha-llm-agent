@@ -16,7 +16,7 @@ subscription (experimental), or a free local model on Ollama.
 
 It's lightweight: an ordinary integration that runs inside Home Assistant. There's no
 add-on, container or outside service to run, and no Python packages to install. The
-panel is about 55 kB.
+panel is about 320 kB.
 
 ![The LLM Agent panel creating an automation](docs/images/automation.png)
 
@@ -695,6 +695,10 @@ The full plan is in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
   notices when a long reply is stuck retrying and tells the AI to change approach.
 - **0.12.1 (released):** the turn log's cost now includes the Manager's checks, so it
   matches the chat's total.
+- **0.13.0 (released):** the panel is rebuilt on React, Tailwind, shadcn/ui and assistant-ui.
+  It looks and works the same, and new chat features can build on it. A note typed with
+  Approve now reaches the AI, and the floating button no longer sits on Home Assistant's
+  own corner button right after a page change.
 - **1.0:** a default HACS store listing, translations and accessibility, and a docs site.
 - **Backlog:** more languages (panel, replies, right-to-left), accessibility (keyboard,
   screen readers, contrast, reduced motion, voice), and web research extras.

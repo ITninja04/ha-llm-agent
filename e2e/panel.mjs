@@ -2,7 +2,8 @@
 // Usage: node panel.mjs <ha-url> <tokens-json-file> <config-dir> [screenshot-dir]
 import { readFileSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { deflateSync, crc32 } from "node:zlib";
+import { get } from "node:http";
+import { deflateSync, crc32, gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import { composer, formattingSteps } from "./composer.mjs";
 import { settingsSteps } from "./settings.mjs";
@@ -41,6 +42,30 @@ const { box, value, fill } = composer(page, panel);
 await box.waitFor({ timeout: 60000 });
 await panel.locator(".welcome h2").waitFor();
 
+// 0. Home Assistant sends the bundles of this checkout, compressed to a browser that takes
+// gzip and plain to one that does not. Asked with node:http because fetch unpacks by itself.
+const served = (name, encoding) =>
+  new Promise((resolve, reject) =>
+    get(`${ha}/llm_agent_static/${name}`, { headers: { "accept-encoding": encoding } }, (r) => {
+      const parts = [];
+      r.on("data", (d) => parts.push(d));
+      r.on("end", () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(parts) }));
+    }).on("error", reject),
+  );
+for (const name of ["llm-agent-panel.js", "llm-agent-float.js", "llm-agent-float-window.js"]) {
+  const here = readFileSync(new URL(`../custom_components/llm_agent/www/${name}`, import.meta.url));
+  const packed = await served(name, "gzip, deflate");
+  const plain = await served(name, "identity");
+  for (const r of [packed, plain])
+    if (r.status !== 200 || !/^(text|application)\/javascript/.test(r.headers["content-type"] ?? ""))
+      await fail(`${name} served as ${r.status} ${r.headers["content-type"]}`);
+  if (packed.headers["content-encoding"] !== "gzip") await fail(`${name} is not sent compressed`);
+  if (!gunzipSync(packed.body).equals(here)) await fail(`${name}: the compressed copy sent is not this checkout's`);
+  if (plain.headers["content-encoding"]) await fail(`${name} is sent compressed to a client that cannot unpack it`);
+  if (!plain.body.equals(here)) await fail(`${name}: the plain file sent is not this checkout's`);
+  console.log(`${name}: ${packed.body.length} bytes compressed, ${plain.body.length} plain, ${packed.headers["content-type"]}`);
+}
+
 // 1. device control runs without approval in the default mode
 await fill("please switch on the test switch");
 await box.press("Enter");
@@ -77,7 +102,7 @@ if (await panel.getByRole("button", { name: "Undo" }).count()) fail("Undo offere
 
 // 4b. the Changes view lists what was changed, how it was allowed, and the undo
 await panel.getByRole("button", { name: "Changes" }).click();
-const changes = panel.locator("llm-agent-changes");
+const changes = panel.locator("[data-view=changes]");
 const changeRow = (tool) => changes.locator(".row").filter({ has: page.locator(".what", { hasText: new RegExp(`^${tool}$`) }) });
 await changeRow("write file").first().waitFor({ timeout: 15000 });
 const writeText = await changeRow("write file").first().innerText();
@@ -275,6 +300,34 @@ await panel.getByRole("button", { name: "Panel settings" }).click();
 await panel.getByLabel("Theme").selectOption("auto");
 await box.press("Escape");
 
+// 10a. a popup works inside the panel's shadow root, from the keyboard alone. Popup code
+// that looks for its styles or for the focused element on the page, instead of in the
+// shadow root, comes out unstyled or loses focus there.
+const gear = panel.getByRole("button", { name: "Panel settings" });
+const inShadow = (what) =>
+  panel.evaluate((el, what) => {
+    const at = el.shadowRoot.activeElement;
+    return what === "popup" ? !!at?.closest(".prefs") : !!at?.classList.contains("gear");
+  }, what);
+await gear.focus();
+await page.keyboard.press("Enter");
+const popup = panel.locator(".prefs");
+await popup.waitFor({ timeout: 5000 });
+const look = await popup.evaluate((el) => {
+  const cs = getComputedStyle(el);
+  return { background: cs.backgroundColor, radius: parseFloat(cs.borderRadius), shadow: cs.boxShadow };
+});
+if (/, 0\)$|transparent/.test(look.background) || !(look.radius > 0) || !/\dpx/.test(look.shadow))
+  fail(`the settings popup is not styled: ${JSON.stringify(look)}`);
+for (let i = 0; i < 20 && !(await inShadow("popup")); i++) await page.waitForTimeout(100);
+if (!(await inShadow("popup"))) fail("opening the settings popup did not move focus into it");
+await page.keyboard.press("Tab");
+if (!(await inShadow("popup"))) fail("Tab left the settings popup after one field");
+await page.keyboard.press("Escape");
+await popup.waitFor({ state: "detached", timeout: 5000 });
+for (let i = 0; i < 20 && !(await inShadow("gear")); i++) await page.waitForTimeout(100);
+if (!(await inShadow("gear"))) fail("closing the settings popup did not return focus to its button");
+
 // 10b. the composer grows with its text, stops at its cap and scrolls, then shrinks back
 await panel.getByRole("button", { name: "New chat" }).first().click();
 await fill("");
@@ -370,8 +423,8 @@ page.on("request", (r) => r.url().includes(".invalid") && outside.push(r.url()))
 await fill("make a new dashboard");
 await box.press("Enter");
 await panel.getByRole("button", { name: "Preview the dashboard" }).click({ timeout: 30000 });
-await panel.locator("llm-dashboard-preview").getByText("E2E preview").waitFor({ timeout: 15000 });
-await panel.locator("llm-dashboard-preview").getByText("E2E stack").waitFor({ timeout: 15000 });
+await panel.locator("[data-view=preview]").getByText("E2E preview").waitFor({ timeout: 15000 });
+await panel.locator("[data-view=preview]").getByText("E2E stack").waitFor({ timeout: 15000 });
 if (!(await panel.getByText("7 cards not shown").count())) fail("unsafe cards were not held back");
 await page.waitForTimeout(1000);
 if (outside.length) fail(`preview fetched outside addresses: ${outside.join(", ")}`);
@@ -382,7 +435,7 @@ await page.getByText("OK, I did not do that.").waitFor({ timeout: 15000 });
 // 15. home notes are separate notes and the knowledge base separate entries, edited in
 // the Notes view and kept
 await panel.getByRole("button", { name: "Home notes" }).click();
-const notesView = panel.locator("llm-agent-notes");
+const notesView = panel.locator("[data-view=notes]");
 const noteRow = (text) => notesView.locator(".row", { hasText: text });
 await notesView.getByRole("button", { name: "Add" }).click();
 await notesView.locator(".ed textarea").fill("The office is upstairs.");
@@ -608,7 +661,7 @@ const task = await api("services/ai_task/generate_data?return_response", {
 });
 if (!task.ok) fail(`AI Task call failed: HTTP ${task.status} ${await task.text()}`);
 await panel.getByRole("button", { name: "Usage", exact: true }).click();
-const usageView = panel.locator("llm-agent-usage");
+const usageView = panel.locator("[data-view=usage]");
 await usageView.locator(".tot").waitFor({ timeout: 10000 });
 const totals = await usageView.locator(".tot").innerText();
 if (!/Today\s*\$0\.\d*[1-9]/.test(totals)) fail(`no spend today in the Usage totals: ${totals}`);

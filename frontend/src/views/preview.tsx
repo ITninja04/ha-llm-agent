@@ -3,11 +3,12 @@
 // load an address chosen by the proposal or run code (add-on cards, templates, pictures,
 // markdown, maps, web pages, style overrides) is listed as not shown, so a proposal
 // can't make the browser fetch or run anything before it is approved.
-// The cards are Home Assistant's own elements and draw entity state, so unlike the
-// panel's views this one hands them the whole hass on every change, as HA does.
-import { For, Show, createEffect, createSignal } from "solid-js";
-import { define, sheet, type Props } from "./element";
-import { t } from "./i18n";
+// The cards are Home Assistant's own elements and draw entity state, so unlike the rest
+// of the panel this hands them the whole hass on every change, as HA does.
+import { useEffect, useRef, useState } from "react";
+import { useStore } from "../chat/hooks";
+import { t } from "../i18n";
+import { cn, errText } from "../lib/utils";
 
 type Card = Record<string, unknown>;
 interface View {
@@ -124,128 +125,95 @@ export function previewable(card: Card, depth = 0): boolean {
   return safeValue(card);
 }
 
-const css = sheet(`
-    :host {
-      display: block;
-      padding: 8px 0;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 8px;
-      pointer-events: none; /* a preview, not a remote control */
-    }
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-bottom: 8px;
-    }
-    .tabs button {
-      font: inherit;
-      border: 1px solid var(--divider-color);
-      background: none;
-      color: inherit;
-      border-radius: 12px;
-      padding: 2px 10px;
-      cursor: pointer;
-    }
-    .tabs button.on {
-      background: var(--primary-color);
-      color: var(--text-primary-color, #fff);
-      border-color: var(--primary-color);
-    }
-    .note {
-      color: var(--secondary-text-color);
-      font-size: 0.9em;
-      margin: 6px 0;
-    }
-  `);
-
 type CardEl = HTMLElement & { hass?: unknown };
-interface Built {
-  cards: CardEl[];
-  skipped: number;
-  error: string;
-}
 
-function DashboardPreview(props: Props<{ hass: unknown; config: { views?: View[] } }>) {
-  const [view, setView] = createSignal(0);
-  const [built, setBuilt] = createSignal<Built>({ cards: [], skipped: 0, error: "" });
-  const views = (): View[] => {
-    const c = props.config();
-    return Array.isArray(c?.views) ? c!.views! : [];
-  };
-  let gen = 0;
-
-  async function build(v: View | undefined): Promise<Built> {
-    const out: Built = { cards: [], skipped: 0, error: "" };
-    if (!v) return out;
-    try {
-      const helpers = await cardHelpers();
-      if (!helpers) throw new Error("card helpers aren't available");
-      for (const config of viewCards(v).slice(0, 40)) {
-        if (!previewable(config)) {
-          out.skipped++;
-          continue;
-        }
-        const el = helpers.createCardElement(config);
-        el.hass = props.hass();
-        out.cards.push(el);
-      }
-    } catch (err) {
-      out.error = t("preview_unavailable", { error: (err as Error).message });
-    }
-    return out;
+/** The view's cards, made but not yet on the page, and how many were left out. */
+async function build(view: View): Promise<{ cards: CardEl[]; skipped: number }> {
+  const helpers = await cardHelpers();
+  if (!helpers) throw new Error("card helpers aren't available");
+  const cards: CardEl[] = [];
+  let skipped = 0;
+  for (const config of viewCards(view).slice(0, 40)) {
+    if (previewable(config)) cards.push(helpers.createCardElement(config));
+    else skipped++;
   }
+  return { cards, skipped };
+}
 
-  // Rebuilt when the proposal or the chosen view changes; a slower older build must not
-  // replace a newer one.
-  createEffect(
-    () => views()[view()],
-    (v) => {
-      const mine = ++gen;
-      void build(v).then((b) => mine === gen && setBuilt(b));
-    },
-  );
-  // every hass goes to every card, the way a dashboard feeds its cards
-  createEffect(
-    () => [props.hass(), built().cards] as const,
-    ([hass, cards]) => {
-      for (const card of cards) card.hass = hass;
-    },
-  );
+export function DashboardPreview({ config }: { config: object }) {
+  const all = (config as { views?: unknown }).views;
+  const views: View[] = Array.isArray(all) ? all : [];
+  const [at, setAt] = useState(0);
+  const [built, setBuilt] = useState<{ cards: CardEl[]; skipped: number; error?: string }>({ cards: [], skipped: 0 });
+  const view = views[at];
 
+  useEffect(() => {
+    if (!view) return undefined;
+    let current = true; // a slower older build must not replace a newer one
+    build(view).then(
+      (b) => current && setBuilt(b),
+      (err) => current && setBuilt({ cards: [], skipped: 0, error: errText(err) }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [view]);
+
+  const note = "my-1.5 text-[0.9em] text-muted-foreground";
+  if (!views.length) return <p className={note}>{t("preview_no_views")}</p>;
   return (
-    <Show when={views().length} fallback={<p class="note">{t("preview_no_views")}</p>}>
-      <Show when={views().length > 1}>
-        <div class="tabs">
-          <For each={views()}>
-            {(v, i) => (
-              <button class={i() === view() ? "on" : ""} onClick={() => setView(i())}>
-                {v.title || v.path || t("preview_view", { n: i() + 1 })}
-              </button>
-            )}
-          </For>
+    <div data-view="preview" className="py-2">
+      {views.length > 1 && (
+        <div className="mb-2 flex flex-wrap gap-1">
+          {views.map((v, i) => (
+            <button
+              key={i}
+              type="button"
+              className={cn(
+                "cursor-pointer rounded-xl border border-border px-2.5 py-0.5",
+                i === at && "on border-primary bg-primary text-primary-foreground",
+              )}
+              onClick={() => setAt(i)}
+            >
+              {v.title || v.path || t("preview_view", { n: i + 1 })}
+            </button>
+          ))}
         </div>
-      </Show>
-      <Show when={built().error}>
-        <p class="note">{built().error}</p>
-      </Show>
-      <div class="grid" inert>
-        {built().cards}
-      </div>
-      <Show when={built().skipped}>
-        <p class="note">
-          {built().skipped > 1 ? t("preview_skipped_n", { count: built().skipped }) : t("preview_skipped_one")}
+      )}
+      {built.error && <p className={note}>{t("preview_unavailable", { error: built.error })}</p>}
+      <Cards cards={built.cards} />
+      {built.skipped > 0 && (
+        <p className={note}>
+          {built.skipped > 1 ? t("preview_skipped_n", { count: built.skipped }) : t("preview_skipped_one")}
         </p>
-      </Show>
-    </Show>
+      )}
+    </div>
   );
 }
 
-define<{ hass: unknown; config: { views?: View[] } }>("llm-dashboard-preview", {
-  props: ["hass", "config"],
-  styles: () => [css],
-  view: (p) => <DashboardPreview {...p} />,
-});
+const grid = new CSSStyleSheet();
+grid.replaceSync(`:host {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  pointer-events: none; /* a preview, not a remote control */
+}`);
+
+/** The cards, in a shadow root of their own. The panel's CSS starts by setting margin,
+ * padding and border to zero on every element, and a rule from outside beats a card's
+ * own :host rule, so without this the cards would lose theirs. */
+function Cards({ cards }: { cards: CardEl[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const hass = useStore((s) => s.hass);
+  useEffect(() => {
+    // hass first: a card draws as soon as it is on the page
+    for (const card of cards) card.hass = hass;
+  }, [cards, hass]);
+  useEffect(() => {
+    const el = ref.current!;
+    const root = el.shadowRoot ?? el.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [grid];
+    root.replaceChildren(...cards);
+  }, [cards]);
+  return <div ref={ref} inert />;
+}

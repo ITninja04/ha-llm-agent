@@ -1,4 +1,4 @@
-//#region src/i18n.ts
+// src/i18n.ts
 var e = [
 	"de",
 	"es",
@@ -18,8 +18,7 @@ function t(t) {
 	let r = t.split("-")[0].toLowerCase();
 	return e.find((e) => e.split("-")[0].toLowerCase() === r) ?? "en";
 }
-//#endregion
-//#region src/floatwindow.ts
+// src/floatwindow.ts
 var n = "llm-agent-float", r = 600, i = 320, a = 360, o = 8;
 function s() {
 	let e = {
@@ -180,5 +179,4 @@ async function m(e, n) {
 		r && n(e, r);
 	}
 }
-//#endregion
 export { d as createWindow };
