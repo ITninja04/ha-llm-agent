@@ -45,7 +45,6 @@ export function Composer() {
   return (
     <footer className="relative flex-none px-[max(20px,calc((100%-780px)/2))] pt-2 pb-3.5">
       <ToNewest />
-      <Offline />
       <Waiting />
       <PageChip />
       <ComposerPrimitive.Root
@@ -82,21 +81,6 @@ function ToNewest() {
       <Icon icon="mdi:arrow-down" size={16} />
       {t("to_newest")}
     </Button>
-  );
-}
-
-function Offline() {
-  const offline = useStore((s) => s.offline);
-  // the region is always there: a screen reader announces changes in one, not a new one
-  return (
-    <div role="status">
-      {offline && (
-        <div className="offline mb-1.5 flex items-center gap-2 px-1.5 text-[13px] text-muted-foreground">
-          <Icon icon="mdi:lan-disconnect" size={18} className="flex-none text-warning" />
-          {t("reconnecting")}
-        </div>
-      )}
-    </div>
   );
 }
 

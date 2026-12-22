@@ -76,9 +76,6 @@ export function wordsOf(msg: Outgoing): string {
   return msg.photos.length ? "(photo)" : "";
 }
 
-/** How long a dropped connection may last before the chat says so. A phone coming back to
- * the app reconnects in well under a second, and a flash of a warning helps nobody. */
-const OFFLINE_AFTER_MS = 1000;
 /** How often to ask which other chats are still working, while some are. */
 const WORKING_POLL_MS = 5000;
 
@@ -103,7 +100,6 @@ const QUIET = new Set([
   "stepAt",
   "cutShort",
   "queueIds",
-  "offlineTimer",
   "workingTimer",
   "renderTimer",
   "searchTimer",
@@ -112,7 +108,6 @@ const QUIET = new Set([
   "loadingModels",
   "subscribe",
   "onReady",
-  "onLost",
   "reloaded",
   "mountBox",
   "watchMessages",
@@ -152,8 +147,6 @@ export class PanelStore {
   queued: readonly Queued[] = [];
   /** Chats the server is still working on. */
   working: readonly string[] = [];
-  /** The connection to Home Assistant is gone and is being made again. */
-  offline = false;
   /** Read out by screen readers: replies finished, approvals waiting, errors. */
   announce = "";
   /** Index in `items` of the sent message being edited, or -1. */
@@ -203,7 +196,6 @@ export class PanelStore {
   /** The running reply was stopped or failed, so what is queued is not sent after it. */
   private cutShort = false;
   private queueIds = 0;
-  private offlineTimer: number | undefined = undefined;
   private workingTimer: number | undefined = undefined;
   private lastTop = 0;
   private mentionStart = -1;
@@ -286,8 +278,6 @@ export class PanelStore {
   disconnected(): void {
     this.returnQueued();
     this.listening?.removeEventListener?.("ready", this.onReady);
-    this.listening?.removeEventListener?.("disconnected", this.onLost);
-    this.online();
     clearTimeout(this.workingTimer);
     this.workingTimer = undefined;
     this.listening = undefined;
@@ -439,24 +429,12 @@ export class PanelStore {
   /** After the socket reconnects, subscriptions are gone (sends are never resent), so
    * read the open chat again: it reattaches if the reply is still going. */
   readonly onReady = (): void => {
-    this.online();
     if (this.running && this.convId) void this.open(this.convId).catch(() => undefined);
   };
-
-  readonly onLost = (): void => {
-    this.offlineTimer ??= window.setTimeout(() => (this.offline = true), OFFLINE_AFTER_MS);
-  };
-
-  private online(): void {
-    clearTimeout(this.offlineTimer);
-    this.offlineTimer = undefined;
-    this.offline = false;
-  }
 
   async init(): Promise<void> {
     this.listening = this.ws;
     this.ws.addEventListener?.("ready", this.onReady);
-    this.ws.addEventListener?.("disconnected", this.onLost);
     await loadLanguage(this.hass?.locale?.language);
     try {
       this.info = await this.ws.sendMessagePromise<Info>({

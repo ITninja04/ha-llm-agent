@@ -313,6 +313,5 @@
   "queue_remove": "Usuń z kolejki",
   "rename_chat": "Zmień nazwę czatu",
   "chat_name": "Nazwa czatu",
-  "chat_working": "Nadal pracuje",
-  "reconnecting": "Utracono połączenie. Ponowne łączenie."
+  "chat_working": "Nadal pracuje"
 }

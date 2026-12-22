@@ -5,6 +5,7 @@
 // Usage: node webkit.mjs <ha-url> <tokens-json-file> [screenshot-dir]
 import { readFileSync } from "node:fs";
 import { webkit } from "playwright";
+import { pageErrors } from "./errors.mjs";
 import { composer, formattingSteps } from "./composer.mjs";
 
 const [ha, tokenFile, shots = "/tmp"] = process.argv.slice(2);
@@ -20,11 +21,10 @@ process.on("uncaughtException", (err) => fail(String(err)));
 
 const browser = await webkit.launch();
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-const errors = [];
+const errors = pageErrors();
+await errors.watch(page);
 const warnings = [];
-page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => {
-  if (m.type() === "error") errors.push(m.text());
   if (m.type() === "warning" && m.text().includes("llm-agent")) warnings.push(m.text());
 });
 page.on("dialog", (d) => d.accept());
@@ -116,6 +116,7 @@ if ((await value()) !== "switch @E2E switch now") fail(`caret not after the ment
 
 await formattingSteps({ page, panel, shots, tag: "webkit", fail });
 
-if (errors.length) fail(`page errors: ${errors.join("; ")}`);
+const wrong = await errors.all();
+if (wrong.length) fail(`page errors:\n${wrong.join("\n")}`);
 await browser.close();
 console.log("E2E WEBKIT PASS");

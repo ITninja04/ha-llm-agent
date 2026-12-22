@@ -313,6 +313,5 @@
   "queue_remove": "Ta bort från kön",
   "rename_chat": "Byt namn på chatten",
   "chat_name": "Chattens namn",
-  "chat_working": "Arbetar fortfarande",
-  "reconnecting": "Anslutningen bröts. Ansluter igen."
+  "chat_working": "Arbetar fortfarande"
 }

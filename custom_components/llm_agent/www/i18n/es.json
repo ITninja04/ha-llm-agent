@@ -313,6 +313,5 @@
   "queue_remove": "Quitar de la cola",
   "rename_chat": "Cambiar nombre del chat",
   "chat_name": "Nombre del chat",
-  "chat_working": "Sigue trabajando",
-  "reconnecting": "Conexión perdida. Reconectando."
+  "chat_working": "Sigue trabajando"
 }

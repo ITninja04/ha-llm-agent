@@ -6,6 +6,7 @@ import { get } from "node:http";
 import { deflateSync, crc32, gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import { composer, formattingSteps } from "./composer.mjs";
+import { pageErrors } from "./errors.mjs";
 import { settingsSteps } from "./settings.mjs";
 
 const [ha, tokenFile, configDir, shots = "/tmp"] = process.argv.slice(2);
@@ -30,15 +31,8 @@ const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
 );
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-const errors = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-// Home Assistant's connection rejects with plain objects, which arrive above as "Object".
-await page.addInitScript(() =>
-  addEventListener("unhandledrejection", (e) => {
-    if (!(e.reason instanceof Error)) console.error(`unhandled rejection: ${JSON.stringify(e.reason)}`);
-  }),
-);
+const errors = pageErrors();
+await errors.watch(page);
 page.on("dialog", (d) => d.accept());
 await page.addInitScript((t) => localStorage.setItem("hassTokens", JSON.stringify(t)), tokens);
 
@@ -714,19 +708,26 @@ const gap = await list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clie
 if (gap > 2) fail(`Back to newest stopped ${gap}px short`);
 await page.setViewportSize({ width: 1280, height: 800 });
 
-// 18g. a lost connection says so, and stops saying so once it is back. The connection is
-// held closed by Home Assistant's own suspend: with the browser set offline instead, closing
-// the socket can wait for an answer that never comes, and nothing learns it is gone.
+// 18g. a reply that was running when the connection went is whole once it is back. The
+// connection is held closed by Home Assistant's own suspend: with the browser set offline
+// instead, closing the socket can wait for an answer that never comes.
+await fill("slow reply four");
+await box.press("Enter");
+await panel.locator("button.send.stop").waitFor();
+await panel.locator(".msg.user", { hasText: "slow reply four" }).waitFor();
 await page.evaluate(() => {
   const { connection } = document.querySelector("home-assistant").hass;
   connection.suspendReconnectUntil(new Promise((back) => (window.reconnect = back)));
   connection.suspend();
 });
-await panel.locator(".offline").waitFor({ timeout: 10000 });
-await page.screenshot({ path: `${shots}/llm-agent-13e-offline.png` });
+await page.waitForFunction(() => !document.querySelector("home-assistant").hass.connection.connected);
+await page.waitForTimeout(1000);
+if (!(await panel.locator("button.send.stop").count())) fail("the reply ended before the connection was back, so this tests nothing");
 await page.evaluate(() => window.reconnect());
-await panel.locator(".offline").waitFor({ state: "detached", timeout: 30000 });
-await fill("");
+await panel.locator("button.stop").waitFor({ state: "detached", timeout: 30000 });
+const whole = "This one takes its time, word after word, until the very end.";
+const after = (await panel.locator(".messages").innerText()).split("slow reply four")[1] ?? "";
+if (after.split(whole).length !== 2) fail(`the reply is not there once after reconnecting: ${JSON.stringify(after)}`);
 
 // 19. a sent message renders its Markdown (a code block stays a code block) and shows a
 // picked entity as a chip with its name, while the model still gets the exact id
@@ -831,7 +832,7 @@ const de = JSON.parse(
   readFileSync(new URL("../custom_components/llm_agent/www/i18n/de.json", import.meta.url), "utf8"),
 );
 const german = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-german.on("pageerror", (e) => errors.push(String(e)));
+await errors.watch(german, "german: ");
 await german.addInitScript((t) => {
   localStorage.setItem("hassTokens", JSON.stringify(t));
   localStorage.setItem("selectedLanguage", JSON.stringify("de"));
@@ -853,7 +854,7 @@ await german.close();
 // around a full-height panel, so the page was taller than the screen: the header
 // scrolled away or the composer was cut off at the bottom.
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-phone.on("pageerror", (e) => errors.push(String(e)));
+await errors.watch(phone, "phone: ");
 await phone.addInitScript((t) => {
   localStorage.setItem("hassTokens", JSON.stringify(t));
   document.addEventListener("DOMContentLoaded", () => {
@@ -887,7 +888,19 @@ if (fit.composer > fit.view - 34) fail(`composer under the home indicator: ${JSO
 await phone.screenshot({ path: `${shots}/llm-agent-phone.png` });
 await phone.close();
 
-if (errors.length) fail(`page errors: ${errors.join("; ")}`);
+const wrong = await errors.all();
+if (wrong.length) fail(`page errors:\n${wrong.join("\n")}`);
+// the next error has to be readable from the log: its content and where it came from
+await page.evaluate(() => {
+  setTimeout(function lostRequest() {
+    Promise.reject({ code: 3, message: "e2e probe" });
+  });
+  console.error("e2e log", new Error("e2e inner"));
+});
+await page.waitForTimeout(500);
+const probe = (await errors.all()).join("\n");
+for (const part of ['{"code":3,"message":"e2e probe"}', "at lostRequest", "e2e log Error: e2e inner\n    at "])
+  if (!probe.includes(part)) fail(`a page error would not be readable, no ${JSON.stringify(part)} in:\n${probe}`);
 await browser.close();
 console.log("E2E PASS");
 

@@ -313,6 +313,5 @@
   "queue_remove": "Rimuovi dalla coda",
   "rename_chat": "Rinomina chat",
   "chat_name": "Nome della chat",
-  "chat_working": "Ancora in corso",
-  "reconnecting": "Connessione persa. Riconnessione."
+  "chat_working": "Ancora in corso"
 }

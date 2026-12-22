@@ -313,6 +313,5 @@
   "queue_remove": "Aus der Warteschlange entfernen",
   "rename_chat": "Chat umbenennen",
   "chat_name": "Chatname",
-  "chat_working": "Arbeitet noch",
-  "reconnecting": "Verbindung verloren. Verbinde neu."
+  "chat_working": "Arbeitet noch"
 }
