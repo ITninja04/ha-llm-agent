@@ -714,30 +714,28 @@ const gap = await list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clie
 if (gap > 2) fail(`Back to newest stopped ${gap}px short`);
 await page.setViewportSize({ width: 1280, height: 800 });
 
-// 18g. a lost connection says so, and stops saying so once it is back
-const before = errors.length;
+// 18g. a lost connection says so, and stops saying so once it is back. The connection is
+// held closed by Home Assistant's own suspend: with the browser set offline instead, closing
+// the socket can wait for an answer that never comes, and nothing learns it is gone.
 await page.evaluate(() => {
   const { connection } = document.querySelector("home-assistant").hass;
   for (const name of ["sendMessagePromise", "subscribeMessage"]) {
     const send = connection[name].bind(connection);
     connection[name] = (...args) => {
       const sent = send(...args);
-      const { type } = args.find((a) => a?.type);
+      const type = args.find((a) => a?.type)?.type;
       sent.catch((e) => console.log(`LOST ${name} ${type} ${JSON.stringify(e)}`));
       return sent;
     };
   }
+  connection.suspendReconnectUntil(new Promise((back) => (window.reconnect = back)));
+  connection.suspend();
 });
 page.on("console", (m) => /LOST/.test(m.text()) && console.log(m.text()));
-await page.context().setOffline(true);
-await page.evaluate(() => document.querySelector("home-assistant").hass.connection.socket.close());
 await panel.locator(".offline").waitFor({ timeout: 10000 });
-await page.context().setOffline(false);
-await panel.locator(".offline").waitFor({ state: "detached", timeout: 60000 });
-await page.waitForTimeout(500);
-console.log(`during the outage: ${errors.slice(before).join("; ")}`);
-// the browser reports what this test cut off; anything else still fails at the end
-errors.push(...errors.splice(before).filter((e) => !e.includes("ERR_INTERNET_DISCONNECTED")));
+await page.screenshot({ path: `${shots}/llm-agent-13e-offline.png` });
+await page.evaluate(() => window.reconnect());
+await panel.locator(".offline").waitFor({ state: "detached", timeout: 30000 });
 await fill("");
 
 // 19. a sent message renders its Markdown (a code block stays a code block) and shows a
