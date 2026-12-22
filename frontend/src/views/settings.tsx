@@ -480,7 +480,7 @@ function FieldRow({ flow, step, f, sec }: { flow: Flow; step: Step; f: Field; se
 }
 
 const WIDE = "w-full text-[14px]";
-const TEXT = cn(WIDE, "min-h-[calc(5.5em+18px)] resize-y p-2 text-foreground");
+const TEXT = cn(WIDE, "min-h-[76px] resize-y p-2 text-foreground");
 
 function Box(p: {
   flow: Flow;
@@ -539,7 +539,7 @@ function Box(p: {
               <label key={o.value} className="flex items-start gap-2.5 text-[14px]">
                 <input
                   type="radio"
-                  className="mt-[3px] accent-primary"
+                  className="mt-[3px] mr-[3px] ml-[5px] accent-primary"
                   name={id}
                   defaultChecked={val === o.value}
                   onChange={() => set(o.value)}

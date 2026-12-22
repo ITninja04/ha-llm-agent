@@ -1,6 +1,6 @@
 // TEMPORARY, removed before merge: opening the panel with the released bundle (v0.12.1)
 // against this one, both served by Home Assistant itself.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 const [ha, tokenFile, config] = process.argv.slice(2);
@@ -8,7 +8,14 @@ const tokens = JSON.parse(readFileSync(tokenFile, "utf8"));
 const file = `${config}/custom_components/llm_agent/www/llm-agent-panel.js`;
 const raw = "https://raw.githubusercontent.com/ITninja04/ha-llm-agent/v0.12.1/custom_components/llm_agent/www/llm-agent-panel.js";
 const bodies = { old: Buffer.from(await (await fetch(raw)).arrayBuffer()), new: readFileSync(file) };
-process.on("exit", () => writeFileSync(file, bodies.new));
+const gz = readFileSync(`${file}.gz`);
+// the released version has no compressed copy
+const put = (which) => {
+  writeFileSync(file, bodies[which]);
+  if (which === "new") writeFileSync(`${file}.gz`, gz);
+  else rmSync(`${file}.gz`, { force: true });
+};
+process.on("exit", () => put("new"));
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const mid = (a) => Math.round([...a].sort((x, y) => x - y)[a.length >> 1]);
 const nets = {
@@ -21,7 +28,7 @@ for (const [net, limits] of Object.entries(nets)) {
   // old and new in turn, so a slow moment of the machine hits both
   for (let i = 0; i < (net.startsWith("4G") ? 5 : 3); i++)
     for (const which of ["old", "new"]) {
-      writeFileSync(file, bodies[which]);
+      put(which);
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
       const page = await context.newPage();
       const cdp = await context.newCDPSession(page);
@@ -64,5 +71,4 @@ for (const [net, limits] of Object.entries(nets)) {
   for (const which of ["old", "new"])
     console.log(`BENCH ${net}, CPU 4x, ${which}: gz ${gzipSync(bodies[which]).length}, ${sent[which]}; cold ${mid(out[which].cold)} ms, warm ${mid(out[which].warm)} ms (cold runs ${out[which].cold.map(Math.round)}; warm runs ${out[which].warm.map(Math.round)})`);
 }
-writeFileSync(file, bodies.new);
 await browser.close();
