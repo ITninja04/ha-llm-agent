@@ -186,6 +186,141 @@ await box.press("Escape");
 await button.waitFor({ timeout: 5000 });
 if (await win.isVisible()) fail("Esc did not close the window");
 
+// 6b. the button keeps clear of HA's own corner button. HA draws "Add integration" a
+// moment after the page change, and the button used to sit on it until its next
+// once-a-second look: 364 to 1301 ms after the change on a real install. Every part
+// reports before any fails, so one run shows all the numbers.
+const MAX_FRAMES = 2; // an overlap may last this many drawn frames, not a visible while
+const cornerProblems = [];
+/** Watch the button on every frame for `ms`, optionally changing page first. Reports the
+ * longest unbroken overlap with a corner button of HA's, and each move of the button
+ * after `settled` (the first clear frame once HA's button is there). */
+const watchCorner = (ms, path = null, phase = 0) =>
+  page.evaluate(
+    async ([ms, path, phase]) => {
+      const btn = document.querySelector("llm-agent-float").shadowRoot.querySelector(".fab");
+      const find = (root) => {
+        for (const el of root.querySelectorAll("*")) {
+          if (el.localName === "ha-fab" || el.getAttribute("slot") === "fab" || el.id === "fab") {
+            const r = el.getBoundingClientRect();
+            if (r.width && r.height && r.bottom > innerHeight / 2) return el;
+          }
+          const inner = el.shadowRoot && find(el.shadowRoot);
+          if (inner) return inner;
+        }
+        return null;
+      };
+      const frame = () => new Promise(requestAnimationFrame);
+      // Line up with the wall clock: the old look came once a second, so where in that
+      // second the page change falls decides how long an overlap lasts.
+      if (path) while (Math.abs((performance.now() % 1000) - phase) > 40) await frame();
+      const start = performance.now();
+      if (path) {
+        history.pushState(null, "", path);
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      }
+      const out = { seen: null, from: null, to: null, ms: 0, frames: 0, moves: [], top: null };
+      let theirs = null;
+      let run = 0;
+      let runFrom = 0;
+      let settledTop = null;
+      let theirTop = null;
+      for (;;) {
+        await frame();
+        const t = Math.round(performance.now() - start);
+        if (t > ms) break;
+        if (!theirs?.isConnected) theirs = find(document);
+        const r = theirs?.getBoundingClientRect();
+        if (!r?.width || !r.height) continue;
+        out.seen ??= t;
+        // HA moved its own button (its page still loading): ours may follow
+        if (theirTop !== r.top) settledTop = null;
+        theirTop = r.top;
+        const b = btn.getBoundingClientRect();
+        if (b.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) {
+          if (!run++) runFrom = t;
+          if (run > out.frames) Object.assign(out, { frames: run, from: runFrom });
+          continue;
+        }
+        if (run && run === out.frames) Object.assign(out, { to: t, ms: t - runFrom });
+        run = 0;
+        const top = Math.round(b.top);
+        if (settledTop !== null && top !== settledTop) out.moves.push({ t, from: settledTop, to: top });
+        settledTop = top;
+      }
+      out.top = settledTop;
+      return out;
+    },
+    [ms, path, phase],
+  );
+
+let worst = { ms: 0, frames: 0 };
+for (const phase of [100, 300, 500, 700, 900]) {
+  await navigate("/config/dashboard");
+  await page.locator("ha-config-dashboard").waitFor({ state: "attached", timeout: 30000 });
+  await page.waitForTimeout(500);
+  const got = await watchCorner(3000, "/config/integrations/dashboard", phase);
+  console.log(`float corner, page change at ${phase} ms of the second: ${JSON.stringify(got)}`);
+  if (got.seen === null) cornerProblems.push("HA drew no corner button on the integrations page");
+  if (got.top === null) cornerProblems.push("the button never got clear of HA's corner button");
+  if (got.moves.length) cornerProblems.push(`the button moved with nothing changed: ${JSON.stringify(got.moves)}`);
+  if (got.frames > worst.frames) worst = got;
+}
+console.log(`float corner, worst overlap: ${worst.ms} ms, ${worst.frames} frames`);
+if (worst.frames > MAX_FRAMES)
+  cornerProblems.push(`the button covered HA's corner button for ${worst.ms} ms (${worst.frames} frames)`);
+
+// a dialog above HA's button hides it from a look at what is under a point
+await page.evaluate(() =>
+  document.querySelector("home-assistant").dispatchEvent(
+    new CustomEvent("hass-more-info", {
+      detail: { entityId: "input_boolean.e2e_switch" },
+      bubbles: true,
+      composed: true,
+    }),
+  ),
+);
+await page.locator("ha-more-info-dialog").waitFor({ state: "attached", timeout: 15000 });
+const under = await watchCorner(2500);
+console.log(`float corner, under a dialog: ${JSON.stringify(under)}`);
+await page.screenshot({ path: `${shots}/llm-agent-float-5b-under-dialog.png` });
+if (under.frames || under.moves.length || under.top === null)
+  cornerProblems.push(`the button dropped onto HA's button under a dialog: ${JSON.stringify(under)}`);
+await page.keyboard.press("Escape");
+await page.locator("ha-more-info-dialog").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(1200);
+
+// something in the corner that reaches under the button's edge but not its middle; a
+// made-up element, because HA has none of that shape on the pages used here
+await navigate("/config/dashboard");
+await page.locator("ha-config-dashboard").waitFor({ state: "attached", timeout: 30000 });
+await page.waitForTimeout(1500);
+for (const [name, css] of [
+  ["bottom edge", "right:0;bottom:0;width:200px;height:30px"],
+  ["left edge", "right:60px;bottom:0;width:200px;height:90px"],
+]) {
+  await page.evaluate((css) => {
+    const el = document.createElement("div");
+    el.id = "fab";
+    el.className = "e2e-corner";
+    el.style.cssText = `position:fixed;z-index:4;${css}`;
+    document.body.append(el);
+  }, css);
+  await page.waitForTimeout(1500); // longer than the once-a-second look
+  const edge = await page.evaluate(() => {
+    const b = document.querySelector("llm-agent-float").shadowRoot.querySelector(".fab").getBoundingClientRect();
+    const r = document.querySelector(".e2e-corner").getBoundingClientRect();
+    return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+  });
+  console.log(`float corner, partial overlap at the ${name}: ${edge ? "missed" : "avoided"}`);
+  if (edge) cornerProblems.push(`the button did not notice a partial overlap at its ${name}`);
+  await page.evaluate(() => document.querySelector(".e2e-corner").remove());
+  await page.waitForTimeout(1200);
+}
+if (cornerProblems.length) await fail(cornerProblems.join("; "));
+await navigate("/config/integrations/dashboard");
+await page.locator("ha-config-integrations").waitFor({ state: "attached", timeout: 30000 });
+
 // 7. minimize leaves the title bar; restore brings the chat back
 await button.click();
 await box.waitFor({ timeout: 10000 });
