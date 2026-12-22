@@ -1,6 +1,10 @@
 pytest-homeassistant-custom-component==0.13.373
 pytest-cov==7.1.0
 ruff==0.17.1
+# The version Home Assistant 2026.10.2 pins in package_constraints.txt. Nothing here asks
+# for it by version, so pip took 10.0.1, which has no recover_adapter for the test
+# plugin's fixture to patch, and every test errored. Move it when the plugin moves.
+habluetooth==7.1.2
 # runtime requirements of HA integrations this one depends on (conversation, frontend)
 gazetteer-matcher==1.1.0
 hassil==3.12.1
