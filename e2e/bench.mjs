@@ -8,6 +8,7 @@ const tokens = JSON.parse(readFileSync(tokenFile, "utf8"));
 const file = `${config}/custom_components/llm_agent/www/llm-agent-panel.js`;
 const raw = "https://raw.githubusercontent.com/ITninja04/ha-llm-agent/v0.12.1/custom_components/llm_agent/www/llm-agent-panel.js";
 const bodies = { old: Buffer.from(await (await fetch(raw)).arrayBuffer()), new: readFileSync(file) };
+process.on("exit", () => writeFileSync(file, bodies.new));
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const mid = (a) => Math.round([...a].sort((x, y) => x - y)[a.length >> 1]);
 const nets = {
@@ -35,7 +36,7 @@ for (const [net, limits] of Object.entries(nets)) {
       await page.addInitScript((t) => localStorage.setItem("hassTokens", JSON.stringify(t)), tokens);
       // Home Assistant's own files are cached first: only the panel is cold
       await page.goto(`${ha}/profile`);
-      await page.locator("ha-panel-profile").waitFor({ timeout: 60000 });
+      await page.locator("ha-panel-profile").waitFor({ state: "attached", timeout: 60000 });
       await page.waitForTimeout(500);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       await cdp.send("Network.emulateNetworkConditions", { offline: false, ...limits });
@@ -55,7 +56,7 @@ for (const [net, limits] of Object.entries(nets)) {
       await box.waitFor();
       // warm: a new page load, the bundle in the browser's cache
       await page.goto(`${ha}/profile`);
-      await page.locator("ha-panel-profile").waitFor({ timeout: 60000 });
+      await page.locator("ha-panel-profile").waitFor({ state: "attached", timeout: 60000 });
       await page.waitForTimeout(700);
       out[which].warm.push(await open());
       await context.close();

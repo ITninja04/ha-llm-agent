@@ -41,6 +41,11 @@ const { box, value, fill } = composer(page, panel);
 await box.waitFor({ timeout: 60000 });
 await panel.locator(".welcome h2").waitFor();
 
+// 0. Home Assistant serves the bundle of this checkout, not a copy left by something else
+const here = readFileSync(new URL("../custom_components/llm_agent/www/llm-agent-panel.js", import.meta.url), "utf8");
+if ((await (await fetch(`${ha}/llm_agent_static/llm-agent-panel.js`)).text()) !== here)
+  fail("Home Assistant is serving another panel bundle than the one in this checkout");
+
 // 1. device control runs without approval in the default mode
 await fill("please switch on the test switch");
 await box.press("Enter");

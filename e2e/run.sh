@@ -68,8 +68,6 @@ python3 "$ROOT/e2e/setup_ha.py" "http://127.0.0.1:$HA_PORT" "http://stub:$STUB_P
 
 cd "$ROOT/e2e"
 [[ -d node_modules ]] || npm install --no-audit --no-fund >/dev/null
-# TEMPORARY, removed before merge: load time of the released panel against this one
-node bench.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "$WORK/config" || true
 node panel.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "$WORK/config" "${SHOTS:-$WORK}" \
   || { docker logs "$NAME" 2>&1 | grep -i "llm_agent\|error" | tail -40; exit 1; }
 # The page chip: the page a person is on goes with the message, and can be left out.
@@ -85,4 +83,6 @@ if docker logs "$NAME" 2>&1 | grep -q "Error.*llm_agent\|Traceback.*llm_agent"; 
   docker logs "$NAME" 2>&1 | grep -B2 -A20 "llm_agent" | tail -60
   echo "FAIL: errors from llm_agent in the HA log"; exit 1
 fi
+# TEMPORARY, removed before merge: load time of the released panel against this one
+node bench.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "$WORK/config" || true
 echo "screenshots: ${SHOTS:-$WORK}"
