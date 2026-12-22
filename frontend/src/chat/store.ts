@@ -783,6 +783,9 @@ export class PanelStore {
   }
 
   onEvent(e: ChatEvent): void {
+    // Text still waiting for its timer is drawn first. Any other event may put a new item
+    // after it, and the timer redraws only the last one: the text would never show.
+    if (e.type !== "delta") this.drawText();
     switch (e.type) {
       case "delta": {
         const last = this.items[this.items.length - 1];
@@ -886,13 +889,18 @@ export class PanelStore {
   scheduleRender(): void {
     // Streaming tokens re-render at most ~12 times a second.
     if (this.renderTimer !== undefined) return;
-    this.renderTimer = window.setTimeout(() => {
-      this.renderTimer = undefined;
-      // The reply grows in place (onEvent appends to its text); a new copy of the last
-      // item is what tells its row to draw the text again. Rows are kept by index.
-      const n = this.items.length;
-      if (n) this.items = [...this.items.slice(0, -1), { ...this.items[n - 1] }];
-    }, 80);
+    this.renderTimer = window.setTimeout(() => this.drawText(), 80);
+  }
+
+  /** Draw the streamed text that has not been drawn yet, if there is any. The reply grows
+   * in place (onEvent appends to its text); a new copy of the last item is what tells its
+   * row to draw the text again. Rows are kept by index. */
+  private drawText(): void {
+    if (this.renderTimer === undefined) return;
+    clearTimeout(this.renderTimer);
+    this.renderTimer = undefined;
+    const n = this.items.length;
+    if (n) this.items = [...this.items.slice(0, -1), { ...this.items[n - 1]! }];
   }
 
   push(item: Item): void {

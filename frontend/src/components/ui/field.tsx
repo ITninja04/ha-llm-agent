@@ -10,7 +10,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
 
 /** The browser's own select, not a drawn one: on a phone it opens the system picker. */
 export function NativeSelect({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(field, className)} {...props} />;
+  return <select className={cn(field, "disabled:opacity-70", className)} {...props} />;
 }
 
 export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">) {

@@ -8,7 +8,7 @@ import type { AttachedFile } from "../types";
 import { FILE_ICONS, fileLabel, fmtBytes } from "./files";
 
 /** The assistant's mark: beside a reply, and by the panel's name in the chat list. */
-export function Mark({ className, icon = 17, ...props }: ComponentProps<"span"> & { icon?: number }) {
+export function Mark({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       className={cn(
@@ -17,7 +17,7 @@ export function Mark({ className, icon = 17, ...props }: ComponentProps<"span"> 
       )}
       {...props}
     >
-      <Icon icon="mdi:robot-happy-outline" size={icon} />
+      <Icon icon="mdi:robot-happy-outline" />
     </span>
   );
 }
@@ -29,7 +29,7 @@ export function FileChip({ file, children }: { file: AttachedFile; children?: Re
       className="file inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[10px] border border-border bg-card px-2 py-1 text-[13px] whitespace-nowrap text-foreground"
       title={file.name}
     >
-      <Icon icon={FILE_ICONS[file.kind]} size={18} />
+      <Icon icon={FILE_ICONS[file.kind]} />
       <span className="max-w-[220px] min-w-0 overflow-hidden text-ellipsis max-[600px]:max-w-[40vw]">{file.name}</span>
       <span className="flex-none text-[12px] text-muted-foreground">
         {fileLabel(file)}, {fmtBytes(file.size)}
@@ -44,7 +44,6 @@ export function removeButton(name: string, className: string) {
   return (
     <IconButton
       icon="mdi:close"
-      size={14}
       title={t(name ? "remove_file" : "remove_photo")}
       label={name ? `${t("remove_file")}: ${name}` : t("remove_photo")}
       className={cn("p-0.5", className)}

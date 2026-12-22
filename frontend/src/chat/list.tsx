@@ -20,13 +20,13 @@ export function ChatList() {
     <nav className="flex w-64 flex-none flex-col gap-2 border-r border-border bg-sidebar px-2.5 py-3 narrow:absolute narrow:top-[60px] narrow:bottom-0 narrow:left-0 narrow:z-3 narrow:shadow-lg">
       <div className="flex items-center justify-between pt-0.5 pr-0.5 pb-1 pl-1.5">
         <span className="flex items-center gap-2.5 text-[15px] font-[650] tracking-[-0.01em]">
-          <Mark icon={18} />
+          <Mark />
           LLM Agent
         </span>
         <IconButton icon="mdi:square-edit-outline" label={t("new_chat")} onClick={() => store.newChat()} />
       </div>
       <label className="search flex items-center gap-1.5 rounded-[10px] border border-transparent bg-muted px-2.5 text-muted-foreground transition-[border-color,background-color] duration-[120ms] focus-within:border-[color-mix(in_srgb,var(--primary)_50%,var(--border))] focus-within:bg-card">
-        <Icon icon="mdi:magnify" size={18} />
+        <Icon icon="mdi:magnify" />
         <input
           type="search"
           className="min-w-0 flex-1 py-2 text-[14px] text-foreground outline-none"
@@ -116,7 +116,7 @@ function Row() {
         title={t("delete")}
         aria-label={t("delete_chat")}
       >
-        <Icon icon="mdi:trash-can-outline" size={16} />
+        <Icon icon="mdi:trash-can-outline" />
       </ThreadListItemPrimitive.Delete>
     </ThreadListItemPrimitive.Root>
   );

@@ -214,7 +214,7 @@ function Welcome() {
   return (
     <div className="welcome my-auto px-2 text-center leading-[1.55] text-muted-foreground">
       <div className="mx-auto mb-3.5 flex size-14 items-center justify-center rounded-[18px] bg-primary-soft text-primary">
-        <Icon icon="mdi:robot-happy-outline" size={30} />
+        <Icon icon="mdi:robot-happy-outline" />
       </div>
       <h2 className="mb-1.5 text-[26px] font-[650] tracking-[-0.02em] text-foreground">
         {name ? t("greeting_name", { greeting: greeting(), name }) : greeting()}
@@ -222,7 +222,7 @@ function Welcome() {
       <p className="mx-auto max-w-[520px]">{t(member ? "welcome_member" : "welcome_admin")}</p>
       {!member && (
         <span className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-muted py-1 pr-3 pl-2 text-[12.5px]">
-          <Icon icon="mdi:shield-check-outline" size={16} />
+          <Icon icon="mdi:shield-check-outline" />
           {modeName(mode)}
         </span>
       )}

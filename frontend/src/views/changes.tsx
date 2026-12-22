@@ -125,8 +125,8 @@ export function Changes() {
   return (
     <View name="changes">
       <Bar className="py-3">
-        <Input type="date" aria-label={t("changes_from")} title={t("changes_from")} onChange={set("from")} />
-        <Input type="date" aria-label={t("changes_to")} title={t("changes_to")} onChange={set("to")} />
+        <Input type="date" className="text-foreground" aria-label={t("changes_from")} title={t("changes_from")} onChange={set("from")} />
+        <Input type="date" className="text-foreground" aria-label={t("changes_to")} title={t("changes_to")} onChange={set("to")} />
         <NativeSelect className="text-foreground" aria-label={t("conversation")} onChange={set("chat")}>
           <option value="">{t("changes_all_chats")}</option>
           {page.chats?.map((c) => (

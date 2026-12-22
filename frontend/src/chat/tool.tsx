@@ -49,7 +49,7 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
             a.risky && "bg-warning/13 text-[color-mix(in_srgb,var(--warning)_80%,var(--foreground))]",
           )}
         >
-          <Icon icon={a.risky ? "mdi:shield-alert-outline" : "mdi:hand-back-right-outline"} size={18} />
+          <Icon icon={a.risky ? "mdi:shield-alert-outline" : "mdi:hand-back-right-outline"} />
           <span>
             {t("needs_approval")}
             {a.reason && (
@@ -64,7 +64,7 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
       <details open={!!a || toolsOpen} className="group/card">
         <summary className="flex cursor-pointer list-none items-center gap-2.5 px-2.5 py-2 hover:bg-softer [&::-webkit-details-marker]:hidden">
           <span className="inline-flex size-[26px] flex-none items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Icon icon={toolIcon(item.name)} size={16} />
+            <Icon icon={toolIcon(item.name)} />
           </span>
           <span className="tool-name flex-none font-semibold capitalize">{toolLabel(item.name)}</span>
           <span className="tool-summary flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground">
@@ -89,7 +89,6 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
           )}
           <Icon
             icon="mdi:chevron-down"
-            size={18}
             className="flex-none text-muted-foreground transition-transform duration-150 group-open/card:rotate-180"
           />
         </summary>
@@ -97,7 +96,6 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
           <div className={cn(INSIDE, "flex items-start gap-2 rounded-lg bg-muted px-2.5 py-2 text-[13px] text-foreground")}>
             <Icon
               icon="mdi:shield-check-outline"
-              size={18}
               className={cn(
                 "flex-none text-muted-foreground",
                 item.review.decision === "deny" && "text-destructive",
@@ -153,7 +151,7 @@ function Approval({ onAnswer }: { onAnswer: Answer }) {
       />
       <Button
         variant="outline"
-        className="text-destructive hover:border-[color-mix(in_srgb,var(--destructive)_40%,var(--border))] hover:bg-destructive/10"
+        className="hover:text-destructive hover:border-[color-mix(in_srgb,var(--destructive)_40%,var(--border))] hover:bg-destructive/10"
         onClick={() => answer(false)}
       >
         {t("deny")}
@@ -174,9 +172,9 @@ function Status({ status }: { status: Tool["status"] }) {
         />
       );
     case "ok":
-      return <Icon icon="mdi:check-circle" size={18} className="flex-none text-success" aria-label={t("done")} />;
+      return <Icon icon="mdi:check-circle" className="flex-none text-success" aria-label={t("done")} />;
     case "error":
-      return <Icon icon="mdi:alert-circle" size={18} className="flex-none text-destructive" aria-label={t("failed")} />;
+      return <Icon icon="mdi:alert-circle" className="flex-none text-destructive" aria-label={t("failed")} />;
     case "waiting":
       return <Badge variant="primary">{t("waiting_for_you")}</Badge>;
   }
@@ -250,7 +248,7 @@ function NoteSuggestion({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
       aria-label={t("suggested_note")}
     >
       <div className="flex items-start gap-2.5 text-(--note)">
-        <Icon icon="mdi:notebook-edit-outline" size={22} />
+        <Icon icon="mdi:notebook-edit-outline" />
         <div>
           <strong className="block text-[14px]">{t("note_question")}</strong>
           <small className="mt-0.5 block text-muted-foreground">{t("note_explain")}</small>

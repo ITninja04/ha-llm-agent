@@ -53,11 +53,10 @@ function UserMessage() {
       >
         {canEdit && (
           <div className={ACTIONS}>
-            <IconButton icon="mdi:pencil-outline" size={17} label={t("edit")} className="p-[5px]" onClick={() => store.edit(idx)} />
+            <IconButton icon="mdi:pencil-outline" label={t("edit")} className="p-[5px]" onClick={() => store.edit(idx)} />
             {isLast && (
               <IconButton
                 icon="mdi:refresh"
-                size={17}
                 label={t("retry")}
                 className="p-[5px]"
                 onClick={() => store.runtime?.thread.startRun({ parentId: `m${groupNumber(store.items, idx)}` })}
@@ -89,7 +88,7 @@ function UserMessage() {
           )}
           {!item.images?.length && !!item.photos && (
             <div className="mb-1 flex items-center gap-1 text-[0.85em] text-muted-foreground">
-              <Icon icon="mdi:image-outline" size={16} />
+              <Icon icon="mdi:image-outline" />
               {photoCount(item.photos)} {t("not_kept")}
             </div>
           )}
@@ -110,7 +109,7 @@ function UserMessage() {
         </div>
         {item.page && (
           <div className="page-note mt-0.5 flex basis-full items-center justify-end gap-1 text-[0.8em] text-muted-foreground">
-            <Icon icon="mdi:file-eye-outline" size={14} />
+            <Icon icon="mdi:file-eye-outline" />
             {t("page_sent", { page: item.page })}
           </div>
         )}
@@ -201,7 +200,7 @@ function ReplyRow(p: { item: Item; idx: number; part: number; first: boolean; sp
       {p.part >= 0 && text !== undefined && last && !running && planning && (
         <div className="mt-1.5">
           <Button size="sm" className="gap-1" onClick={() => store.runPlan(text)}>
-            <Icon icon="mdi:play" size={16} /> {t("run_plan")}
+            <Icon icon="mdi:play" /> {t("run_plan")}
           </Button>
         </div>
       )}
@@ -222,7 +221,6 @@ function CopyButton({ text }: { text: string }) {
   return (
     <IconButton
       icon={icon}
-      size={17}
       label={t("copy")}
       className="p-[5px]"
       onClick={async () => {

@@ -79,7 +79,7 @@ function PageChip() {
       title={`${page.path}\n${t(off ? "page_chip_off" : "page_chip_on")}`}
       onClick={() => (store.pageOff = !off)}
     >
-      <Icon icon={off ? "mdi:file-remove-outline" : "mdi:file-eye-outline"} size={16} />
+      <Icon icon={off ? "mdi:file-remove-outline" : "mdi:file-eye-outline"} />
       <span className={cn("overflow-hidden text-ellipsis whitespace-nowrap", off && "line-through")}>
         {t("page_chip", { page: page.summary })}
       </span>
@@ -193,7 +193,7 @@ function Toolbar() {
         />
       </label>
       <label className={cn(PILL, "mode-pill")} title={t("chat_mode_title")}>
-        <Icon icon={MODE_ICONS[mode] ?? "mdi:shield-check-outline"} size={15} />
+        <Icon icon={MODE_ICONS[mode] ?? "mdi:shield-check-outline"} />
         <NativeSelect
           className={cn(IN_PILL, "max-w-[130px] max-[600px]:max-w-[110px] max-[600px]:min-w-[84px]")}
           aria-label={t("chat_mode")}
@@ -250,7 +250,7 @@ function ModelPicker() {
   return (
     <>
       <label className={cn(PILL, one && "single")} title={error || t("provider_and_model")}>
-        <Icon icon="mdi:creation-outline" size={15} />
+        <Icon icon="mdi:creation-outline" />
         <NativeSelect
           className={cn(IN_PILL, "max-w-[140px] max-[600px]:max-w-[88px]", one)}
           aria-label={t("provider")}
@@ -348,7 +348,7 @@ function ModelList() {
             store.pickModel(m.id);
           }}
         >
-          {m.suggested && <Icon icon="mdi:star-outline" size={14} className="flex-none text-primary" />}
+          {m.suggested && <Icon icon="mdi:star-outline" className="flex-none text-primary" />}
           <span
             className={cn(
               "label min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap",
