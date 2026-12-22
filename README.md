@@ -155,6 +155,10 @@ In the panel:
 - Type `@` to pick an entity, area or device. The box and your sent message show its name
   (as a chip once sent, with the id on hover), and the exact id goes to the AI, so it
   doesn't have to search for it.
+- Type `/` at the start of a message for shortcuts: low batteries, what is open, what is
+  on, unavailable devices, energy this week, and requests you saved yourself under **Your
+  prompts**. Picking one fills the box, so you can change it before you send. Each person
+  has their own.
 - Your messages render Markdown like replies do: a code block stays a code block.
 - You can **Edit** any message you sent or **Retry** the last one, and **Copy** a reply or
   any code block.

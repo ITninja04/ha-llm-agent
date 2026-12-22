@@ -319,5 +319,18 @@
   "your_answer": "你的回答：",
   "other_answer": "或输入其他回答",
   "send_answer": "发送回答",
-  "no_answer": "未及时回答"
+  "no_answer": "未及时回答",
+  "slash_batteries": "低电量",
+  "slash_open": "哪些是打开的",
+  "slash_on": "哪些是开启的",
+  "slash_unavailable": "不可用的设备",
+  "slash_energy": "本周能耗",
+  "slash_open_ask": "哪些门、窗和窗帘是打开的？",
+  "slash_unavailable_ask": "哪些设备不可用，从什么时候开始？",
+  "slash_menu": "快捷指令",
+  "prompts": "你的提示词",
+  "prompts_hint": "你常用的请求。在消息开头输入 / 即可选择。只有你能看到。",
+  "prompt_name": "菜单中的名称",
+  "prompt_text": "请求内容",
+  "prompts_none": "你还没有自己的提示词。"
 }

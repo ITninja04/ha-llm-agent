@@ -161,6 +161,13 @@ export interface Question {
   text?: string;
 }
 
+/** A request the person saved for the "/" menu. */
+export interface SavedPrompt {
+  id: string;
+  name: string;
+  text: string;
+}
+
 export type Answer = { choice: number } | { text: string };
 
 export interface Approval {

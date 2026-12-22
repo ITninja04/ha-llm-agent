@@ -32,6 +32,7 @@ import type {
   Photo,
   Prefs,
   ProviderInfo,
+  SavedPrompt,
   Usage,
 } from "../types";
 import { filesIn, fromFile, fromPhoto, photosIn } from "./attachments";
@@ -105,6 +106,7 @@ const QUIET = new Set([
   "renderTimer",
   "searchTimer",
   "mentionStart",
+  "slash",
   "modelInput",
   "loadingModels",
   "subscribe",
@@ -170,18 +172,31 @@ export class PanelStore {
   modeBefore: string | null = null;
   mentions: Mention[] = [];
   mentionIndex = 0;
+  /** The person's own requests for the "/" menu. */
+  prompts: readonly SavedPrompt[] = [];
   prefs: Prefs = loadPrefs();
   showList = false;
   showPrefs = false;
   /** The integration's own settings (its options flow), drawn over the panel. */
   showSettings = false;
-  /** A view in the chat's place: Changes, Notes or Usage, named by `view`. One flag for
+  /** A view in the chat's place: Changes, Notes, Usage or Prompts, named by `view`. One flag for
    * all, so everything that hides the composer for Changes covers the others too. */
   showChanges = false;
-  view: "changes" | "notes" | "usage" = "changes";
+  view: "changes" | "notes" | "usage" | "prompts" = "changes";
 
   /** Set by runtime.tsx when it makes the assistant-ui runtime. */
   runtime: AssistantRuntime | undefined = undefined;
+  /** The "/" menu, while it is on screen (slash.tsx). It needs to hear of each key press
+   * and of where the caret is. */
+  slash:
+    | (() =>
+        | {
+            handleKeyDown(e: KeyboardEvent): boolean;
+            setCursorPosition(at: number): void;
+            close(): void;
+          }
+        | undefined)
+    | undefined = undefined;
   /** The composer's text with ids, so a box made anew gets it back. */
   text = "";
   /** The chat box: the Markdown editor, or the textarea when the editor cannot start. */
@@ -300,7 +315,10 @@ export class PanelStore {
       onBlur: () =>
         // close the list unless focus came back (a pick by mouse refocuses the box)
         setTimeout(() => {
-          if (this.host.shadowRoot!.activeElement !== this.input?.el) this.mentions = [];
+          if (this.host.shadowRoot!.activeElement !== this.input?.el) {
+            this.mentions = [];
+            this.slash?.()?.close();
+          }
         }, 150),
     });
     this.input = box;
@@ -448,6 +466,11 @@ export class PanelStore {
     }
     this.applyPrefs();
     if (!this.providerId) this.startModel();
+    // the menu without them is still a menu
+    void this.ws
+      .sendMessagePromise<SavedPrompt[]>({ type: "llm_agent/prompts" })
+      .then((prompts) => (this.prompts = prompts))
+      .catch(() => undefined);
     await this.refreshList();
     // Coming back to the panel reopens the chat that was open last time.
     const last = this.convId ?? lastConv();
@@ -1410,6 +1433,7 @@ export class PanelStore {
   }
 
   onKey(ev: KeyboardEvent): void {
+    if (!ev.isComposing && this.slash?.()?.handleKeyDown(ev)) return;
     if (this.mentions.length && !ev.isComposing) {
       const n = this.mentions.length;
       if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -1459,6 +1483,7 @@ export class PanelStore {
   onInput(): void {
     // Not setText: rewriting the box while someone types would move their cursor.
     this.stored(this.composed);
+    this.slash?.()?.setCursorPosition(this.input?.selectionStart ?? 0);
     this.updateMentions();
   }
 

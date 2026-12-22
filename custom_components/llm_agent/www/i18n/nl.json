@@ -319,5 +319,18 @@
   "your_answer": "Je antwoord:",
   "other_answer": "Of typ een ander antwoord",
   "send_answer": "Antwoord versturen",
-  "no_answer": "Geen antwoord op tijd"
+  "no_answer": "Geen antwoord op tijd",
+  "slash_batteries": "Lage batterijen",
+  "slash_open": "Wat is er open",
+  "slash_on": "Wat staat er aan",
+  "slash_unavailable": "Niet-beschikbare apparaten",
+  "slash_energy": "Energie deze week",
+  "slash_open_ask": "Welke deuren, ramen en rolluiken zijn open?",
+  "slash_unavailable_ask": "Welke apparaten zijn niet beschikbaar, en sinds wanneer?",
+  "slash_menu": "Snelkoppelingen",
+  "prompts": "Jouw prompts",
+  "prompts_hint": "Verzoeken die je vaak gebruikt. Typ / aan het begin van een bericht om er een te kiezen. Alleen jij ziet ze.",
+  "prompt_name": "Naam in het menu",
+  "prompt_text": "Het verzoek",
+  "prompts_none": "Je hebt nog geen eigen prompts."
 }

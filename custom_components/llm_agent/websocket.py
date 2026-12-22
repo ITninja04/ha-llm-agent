@@ -46,6 +46,8 @@ from .const import (
     MODE_YOLO,
     NOTE_MAX,
     NOTES_MAX,
+    PROMPT_NAME_MAX,
+    PROMPT_TEXT_MAX,
     setting,
 )
 from .page import PAGE_SCHEMA, PageError, check as check_page
@@ -96,6 +98,9 @@ def async_register(hass: HomeAssistant) -> None:
         ws_home_notes,
         ws_home_notes_save,
         ws_home_notes_delete,
+        ws_prompts,
+        ws_prompts_save,
+        ws_prompts_delete,
         ws_models,
         ws_list,
         ws_search,
@@ -192,6 +197,60 @@ def ws_my_default(
         return
     agent.store.set_user_default(connection.user.id, provider_id, msg["model"].strip())
     connection.send_result(msg["id"], {"my_default": agent.store.user_default(connection.user.id)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "llm_agent/prompts"})
+@_household
+@callback
+def ws_prompts(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The person's own saved prompts, for the "/" menu. Never anybody else's."""
+    agent = _agent(hass)
+    if agent is None:
+        return _not_ready(connection, msg)
+    connection.send_result(msg["id"], agent.store.prompts.list(connection.user.id))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "llm_agent/prompts/save",
+        vol.Optional("prompt_id"): str,
+        vol.Required("name"): vol.All(str, vol.Length(max=PROMPT_NAME_MAX)),
+        vol.Required("text"): vol.All(str, vol.Length(max=PROMPT_TEXT_MAX)),
+    }
+)
+@_household
+@callback
+def ws_prompts_save(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Add (no id) or change one, and send the whole list back."""
+    agent = _agent(hass)
+    if agent is None:
+        return _not_ready(connection, msg)
+    prompts = agent.store.prompts
+    try:
+        prompts.save(connection.user.id, msg.get("prompt_id"), msg["name"], msg["text"])
+    except Refused as err:
+        connection.send_error(msg["id"], "refused", str(err))
+        return
+    connection.send_result(msg["id"], prompts.list(connection.user.id))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "llm_agent/prompts/delete", vol.Required("prompt_id"): str}
+)
+@_household
+@callback
+def ws_prompts_delete(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    agent = _agent(hass)
+    if agent is None:
+        return _not_ready(connection, msg)
+    agent.store.prompts.remove(connection.user.id, msg["prompt_id"])
+    connection.send_result(msg["id"], agent.store.prompts.list(connection.user.id))
 
 
 def _home_notes(agent: Agent) -> dict[str, Any]:

@@ -319,5 +319,18 @@
   "your_answer": "Ditt svar:",
   "other_answer": "Eller skriv ett annat svar",
   "send_answer": "Skicka svar",
-  "no_answer": "Inget svar i tid"
+  "no_answer": "Inget svar i tid",
+  "slash_batteries": "Svaga batterier",
+  "slash_open": "Vad är öppet",
+  "slash_on": "Vad är på",
+  "slash_unavailable": "Otillgängliga enheter",
+  "slash_energy": "Energi den här veckan",
+  "slash_open_ask": "Vilka dörrar, fönster och jalusier är öppna?",
+  "slash_unavailable_ask": "Vilka enheter är otillgängliga, och sedan när?",
+  "slash_menu": "Genvägar",
+  "prompts": "Dina prompter",
+  "prompts_hint": "Förfrågningar du använder ofta. Skriv / i början av ett meddelande för att välja en. Bara du ser dem.",
+  "prompt_name": "Namn i menyn",
+  "prompt_text": "Förfrågan",
+  "prompts_none": "Du har inga egna prompter än."
 }
