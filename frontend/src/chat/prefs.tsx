@@ -27,7 +27,7 @@ export function Prefs({ header }: { header: RefObject<HTMLElement | null> }) {
       {open && (
         <PopoverContent
           anchor={header}
-          sideOffset={6}
+          sideOffset={5}
           alignOffset={12}
           aria-label={t("panel_settings")}
           className="prefs scaled flex w-[min(374px,calc(100vw-24px))] flex-col gap-3 p-4 text-[14px] animate-pop motion-reduce:animate-none"

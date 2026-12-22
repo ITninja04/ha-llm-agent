@@ -77,13 +77,13 @@ function Row() {
   return (
     <ThreadListItemPrimitive.Root
       className={cn(
-        "conv group/conv mb-px flex items-center rounded-lg pr-1 text-[color-mix(in_srgb,var(--foreground)_82%,transparent)] transition-colors duration-[120ms] hover:bg-accent",
+        "conv group/conv mb-px flex min-h-[42px] items-center rounded-lg pr-1 text-[color-mix(in_srgb,var(--foreground)_82%,transparent)] transition-colors duration-[120ms] hover:bg-accent",
         active && "active bg-accent text-foreground",
       )}
     >
       <ThreadListItemPrimitive.Trigger
         className={cn(
-          "block min-w-0 flex-1 cursor-pointer overflow-hidden py-[7px] pr-1 pl-2.5 text-left text-[13.5px] text-ellipsis whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+          "block min-w-0 flex-1 cursor-pointer self-stretch overflow-hidden py-[7px] pr-1 pl-2.5 text-left text-[13.5px] text-ellipsis whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
           active && "font-semibold",
         )}
         onClick={() => {

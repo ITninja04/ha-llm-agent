@@ -75,6 +75,7 @@ const QUIET = new Set([
   "unwatch",
   "started",
   "stickToBottom",
+  "lastTop",
   "renderTimer",
   "searchTimer",
   "mentionStart",
@@ -159,6 +160,7 @@ export class PanelStore {
   private picked = new Mentions();
   private scroller: HTMLElement | undefined = undefined;
   private stickToBottom = true;
+  private lastTop = 0;
   private mentionStart = -1;
   private searchTimer: number | undefined = undefined;
   private renderTimer: number | undefined = undefined;
@@ -1268,11 +1270,15 @@ export class PanelStore {
     ta.focus();
   }
 
+  /** Scrolling up stops following the newest message, reaching the bottom starts it
+   * again. "Not at the bottom" alone does not mean the person scrolled: content that
+   * grows late (the cards of a dashboard preview) sends a scroll event too. */
   onScroll(): void {
     const el = this.scroller;
-    if (el)
-      this.stickToBottom =
-        el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) this.stickToBottom = true;
+    else if (el.scrollTop < this.lastTop) this.stickToBottom = false;
+    this.lastTop = el.scrollTop;
   }
 
   pickProvider(id: string): void {

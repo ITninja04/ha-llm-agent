@@ -44,13 +44,15 @@ export function Notes() {
     setDel("");
   };
 
-  async function call(type: string, msg: Record<string, unknown> = {}): Promise<void> {
+  /** False when the server refused it. */
+  async function call(type: string, msg: Record<string, unknown> = {}): Promise<boolean> {
     const get = (type: string, msg = {}) =>
       store.ws.sendMessagePromise<Data>({ type: "llm_agent/home_notes" + type, ...msg });
     try {
       setData(await get(type, msg));
       close();
       setError("");
+      return true;
     } catch (err) {
       setError(errText(err));
       // changed elsewhere (an approved AI suggestion, another window): show what is
@@ -59,6 +61,7 @@ export function Notes() {
         setData(await get(""));
         close();
       }
+      return false;
     }
   }
 
@@ -115,12 +118,7 @@ export function Notes() {
           editor
         ) : (
           <Bar key={i.id} className={cn("row", !i.enabled && "off")}>
-            <Checkbox
-              aria-label={t("note_enabled")}
-              title={t("note_enabled")}
-              checked={!!i.enabled}
-              onChange={() => void change("/save", i, { enabled: !i.enabled })}
-            />
+            <Switch on={!!i.enabled} onSwitch={(enabled) => change("/save", i, { enabled })} />
             <div className={cn("min-w-48 flex-1 wrap-anywhere text-foreground", !i.enabled && "opacity-55")}>
               {kb ? (
                 <>
@@ -163,6 +161,23 @@ export function Notes() {
         ),
       )}
     </View>
+  );
+}
+
+/** The item's checkbox. It switches at once and goes back if the server refuses, rather
+ * than staying put until the answer comes. */
+function Switch({ on, onSwitch }: { on: boolean; onSwitch: (on: boolean) => Promise<boolean> }) {
+  const [pending, setPending] = useState<boolean>();
+  return (
+    <Checkbox
+      aria-label={t("note_enabled")}
+      title={t("note_enabled")}
+      checked={pending ?? on}
+      onChange={(e) => {
+        setPending(e.target.checked);
+        void onSwitch(e.target.checked).finally(() => setPending(undefined));
+      }}
+    />
   );
 }
 

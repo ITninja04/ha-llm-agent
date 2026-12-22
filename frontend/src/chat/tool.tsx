@@ -89,6 +89,7 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
           )}
           <Icon
             icon="mdi:chevron-down"
+            size={18}
             className="flex-none text-muted-foreground transition-transform duration-150 group-open/card:rotate-180"
           />
         </summary>
@@ -172,9 +173,9 @@ function Status({ status }: { status: Tool["status"] }) {
         />
       );
     case "ok":
-      return <Icon icon="mdi:check-circle" className="flex-none text-success" aria-label={t("done")} />;
+      return <Icon icon="mdi:check-circle" size={18} className="flex-none text-success" aria-label={t("done")} />;
     case "error":
-      return <Icon icon="mdi:alert-circle" className="flex-none text-destructive" aria-label={t("failed")} />;
+      return <Icon icon="mdi:alert-circle" size={18} className="flex-none text-destructive" aria-label={t("failed")} />;
     case "waiting":
       return <Badge variant="primary">{t("waiting_for_you")}</Badge>;
   }
