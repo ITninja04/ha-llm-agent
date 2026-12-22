@@ -7,7 +7,7 @@
 //
 // Editing a sent message uses this same box rather than assistant-ui's edit composer in
 // the bubble: the box knows the @ names, takes files and keeps the draft typed before.
-import { AttachmentPrimitive, ComposerPrimitive, useAuiState } from "@assistant-ui/react";
+import { AttachmentPrimitive, ComposerPrimitive, QueueItemPrimitive, useAuiState } from "@assistant-ui/react";
 import { type MouseEvent, useEffect } from "react";
 import { Button, buttonVariants } from "../components/ui/button";
 import { Input, NativeSelect } from "../components/ui/field";
@@ -43,7 +43,10 @@ export function Composer() {
   const placeholder = useStore((s) => s.placeholder());
   useEffect(() => store.input?.setPlaceholder(placeholder), [store, placeholder]);
   return (
-    <footer className="flex-none px-[max(20px,calc((100%-780px)/2))] pt-2 pb-3.5">
+    <footer className="relative flex-none px-[max(20px,calc((100%-780px)/2))] pt-2 pb-3.5">
+      <ToNewest />
+      <Offline />
+      <Waiting />
       <PageChip />
       <ComposerPrimitive.Root
         className={cn(
@@ -59,6 +62,66 @@ export function Composer() {
       </ComposerPrimitive.Root>
       <Meta />
     </footer>
+  );
+}
+
+/** Shown once the person scrolled away from the newest message. assistant-ui has a button
+ * for this too, but it goes by the library's own idea of the bottom, and following the
+ * chat is the store's job here (see watchMessages). */
+function ToNewest() {
+  const store = usePanel();
+  const away = useStore((s) => !s.stickToBottom && s.items.length > 0);
+  if (!away) return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="to-newest absolute -top-9 left-1/2 z-2 -translate-x-1/2 gap-1 rounded-full bg-card shadow-md hover:bg-card hover:brightness-95 narrow:py-1.5"
+      onClick={() => store.toNewest()}
+    >
+      <Icon icon="mdi:arrow-down" size={16} />
+      {t("to_newest")}
+    </Button>
+  );
+}
+
+function Offline() {
+  const offline = useStore((s) => s.offline);
+  // the region is always there: a screen reader announces changes in one, not a new one
+  return (
+    <div role="status">
+      {offline && (
+        <div className="offline mb-1.5 flex items-center gap-2 px-1.5 text-[13px] text-muted-foreground">
+          <Icon icon="mdi:lan-disconnect" size={18} className="flex-none text-warning" />
+          {t("reconnecting")}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Messages typed during a reply. They go one by one as each reply ends. */
+function Waiting() {
+  const any = useStore((s) => s.queued.length > 0);
+  if (!any) return null;
+  return (
+    <div className="queue mb-1.5 flex max-h-[30dvh] flex-col gap-1 overflow-y-auto" role="group" aria-label={t("queued")}>
+      <ComposerPrimitive.Queue>
+        {() => (
+          <div className="queued flex items-center gap-2 rounded-xl border border-border bg-card py-1 pr-1.5 pl-3 text-[13.5px]">
+            <Icon icon="mdi:clock-outline" size={16} className="flex-none text-muted-foreground" title={t("queue_waits")} />
+            <QueueItemPrimitive.Text className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" />
+            <QueueItemPrimitive.Remove
+              className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "p-1 narrow:p-2")}
+              title={t("queue_remove")}
+              aria-label={t("queue_remove")}
+            >
+              <Icon icon="mdi:close" size={16} />
+            </QueueItemPrimitive.Remove>
+          </div>
+        )}
+      </ComposerPrimitive.Queue>
+    </div>
   );
 }
 
@@ -165,6 +228,7 @@ function Attached() {
 function Toolbar() {
   const store = usePanel();
   const running = useStore((s) => s.running);
+  const typed = useAuiState((s) => !s.composer.isEmpty);
   const member = useStore((s) => s.member);
   const mode = useStore((s) => s.chatMode);
   const full = useAuiState(
@@ -174,7 +238,7 @@ function Toolbar() {
   return (
     <div className="toolbar flex items-center gap-1.5">
       <label
-        className="attach icon relative inline-flex flex-none cursor-pointer rounded-[10px] p-[7px] text-muted-foreground focus-within:bg-accent focus-within:text-foreground focus-within:outline-2 focus-within:outline-primary hover:bg-accent hover:text-foreground"
+        className="attach icon relative inline-flex flex-none cursor-pointer rounded-[10px] p-[7px] text-muted-foreground narrow:p-2 focus-within:bg-accent focus-within:text-foreground focus-within:outline-2 focus-within:outline-primary hover:bg-accent hover:text-foreground"
         title={t("attach_title")}
         hidden={full}
       >
@@ -188,14 +252,13 @@ function Toolbar() {
           multiple
           className="absolute inset-0 w-full cursor-pointer opacity-0"
           aria-label={t("attach")}
-          disabled={running}
           onChange={(e) => void store.onPick(e.currentTarget)}
         />
       </label>
-      <label className={cn(PILL, "mode-pill")} title={t("chat_mode_title")}>
+      <label className={cn(PILL, "mode-pill max-[600px]:flex-none")} title={t("chat_mode_title")}>
         <Icon icon={MODE_ICONS[mode] ?? "mdi:shield-check-outline"} />
         <NativeSelect
-          className={cn(IN_PILL, "max-w-[130px] max-[600px]:max-w-[110px] max-[600px]:min-w-[84px]")}
+          className={cn(IN_PILL, "max-w-[130px] max-[600px]:w-[80px] max-[600px]:min-w-[80px]")}
           aria-label={t("chat_mode")}
           value={mode}
           disabled={running}
@@ -208,17 +271,19 @@ function Toolbar() {
           ))}
         </NativeSelect>
       </label>
-      {!member && <ModelPicker />}
+      {/* on a phone Stop and Send together leave no room for it, and it is locked anyway */}
+      {!member && <ModelPicker className={cn(running && typed && "narrow:hidden")} />}
       <span className="spacer flex-1" />
-      {running ? (
+      {running && (
         <ComposerPrimitive.Cancel className={cn(SEND, "stop bg-foreground text-background")} title={t("stop")} aria-label={t("stop")}>
           <Icon icon="mdi:stop" />
         </ComposerPrimitive.Cancel>
-      ) : (
+      )}
+      {(!running || typed) && (
         <ComposerPrimitive.Send
           className={cn(SEND, "disabled:cursor-default disabled:opacity-40 disabled:filter-none")}
-          title={t("send")}
-          aria-label={t("send")}
+          title={t(running ? "queue_send" : "send")}
+          aria-label={t(running ? "queue_send" : "send")}
         >
           <Icon icon="mdi:arrow-up" />
         </ComposerPrimitive.Send>
@@ -227,9 +292,9 @@ function Toolbar() {
   );
 }
 
-const SEND = cn(buttonVariants(), "send size-[34px] flex-none rounded-full p-0 shadow-sm hover:brightness-110");
+const SEND = cn(buttonVariants(), "send size-[34px] narrow:size-9 flex-none rounded-full p-0 shadow-sm hover:brightness-110");
 
-function ModelPicker() {
+function ModelPicker({ className }: { className?: string }) {
   const store = usePanel();
   const running = useStore((s) => s.running);
   const providers = useStore((s) => s.info?.providers);
@@ -249,7 +314,7 @@ function ModelPicker() {
   const one = (providers?.length ?? 0) <= 1 && "max-[600px]:hidden";
   return (
     <>
-      <label className={cn(PILL, one && "single")} title={error || t("provider_and_model")}>
+      <label className={cn(PILL, one && "single", className)} title={error || t("provider_and_model")}>
         <Icon icon="mdi:creation-outline" />
         <NativeSelect
           className={cn(IN_PILL, "max-w-[140px] max-[600px]:max-w-[88px]", one)}

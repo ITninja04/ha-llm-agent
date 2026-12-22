@@ -301,5 +301,18 @@
   "turn_log_download": "Download turn log",
   "turn_log_empty": "The turn log is empty.",
   "turn_log_off": "The turn log is off in the integration settings and holds nothing.",
-  "turn_log_saved": "Saved {count} turns."
+  "turn_log_saved": "Saved {count} turns.",
+  "steps": "{count} steps",
+  "steps_failed": "{count} failed",
+  "thinking": "Thinking",
+  "seconds": "{count} s",
+  "to_newest": "Back to newest",
+  "queued": "Queued messages",
+  "queue_waits": "Goes out when this reply ends",
+  "queue_send": "Send when this reply ends",
+  "queue_remove": "Remove from the queue",
+  "rename_chat": "Rename chat",
+  "chat_name": "Chat name",
+  "chat_working": "Still working",
+  "reconnecting": "Connection lost. Reconnecting."
 }

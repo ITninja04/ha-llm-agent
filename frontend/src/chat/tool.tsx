@@ -11,8 +11,9 @@ import type { Item, ReviewVerdict } from "../types";
 import { DashboardPreview } from "../views/preview";
 import { argsLine, DIFF_ARGS, NOTE_ARM_MS, REVIEW_WORDS, toolIcon, toolLabel } from "./format";
 import { usePanel, useStore } from "./hooks";
+import { Elapsed } from "./parts";
 
-type Tool = Extract<Item, { kind: "tool" }>;
+export type Tool = Extract<Item, { kind: "tool" }>;
 type Answer = (approved: boolean, note?: string) => void;
 
 const VERDICT = { approve: "success", deny: "destructive", ask: "primary" } as const;
@@ -72,6 +73,7 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
           </span>
           {item.undone && <Badge>{t("undone")}</Badge>}
           <ReviewTag review={item.review} reviewing={item.reviewing} />
+          {item.status === "running" && <Elapsed />}
           <Status status={item.status} />
           {item.snapshotId && !item.undone && item.status === "ok" && !member && (
             <Button
@@ -162,7 +164,7 @@ function Approval({ onAnswer }: { onAnswer: Answer }) {
   );
 }
 
-function Status({ status }: { status: Tool["status"] }) {
+export function Status({ status }: { status: Tool["status"] }) {
   switch (status) {
     case "running":
       return (

@@ -2,6 +2,8 @@
 
 Standard library only. Replies depend on the last user message:
   "switch on"  -> call_service input_boolean.turn_on, then a confirmation
+  "many steps" -> call_service three times, one after the other, then a confirmation
+  "slow reply" -> a text reply that takes about five seconds
   "write file" -> write_file (risky, needs approval), then a confirmation
   "long story" -> a reply cut off at the length limit
   "remember"   -> change_home_note adding one note (a note suggestion card), then a
@@ -21,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import count
 import json
 import sys
+import time
 
 SWITCH = "input_boolean.e2e_switch"
 # The first line of the page block (custom_components/llm_agent/page.py HEADING).
@@ -92,6 +95,13 @@ def save_dashboard() -> list[dict]:
     return tool_call("save_dashboard", {"config": {"views": [{"title": "Home", "cards": cards}]}})
 
 
+def switch_on() -> list[dict]:
+    return tool_call(
+        "call_service",
+        {"domain": "input_boolean", "service": "turn_on", "target": {"entity_id": SWITCH}},
+    )
+
+
 def page_reply(user: str) -> list[dict]:
     # the line after the heading is the page's facts as JSON
     facts = json.loads(user.split(PAGE_HEADING + "\n\n", 1)[1].split("\n\n", 1)[0])
@@ -120,16 +130,19 @@ def reply(messages: list[dict]) -> list[dict]:
             return save_dashboard()
         if "denied" in last["content"]:
             return text("OK, I did not do that.")
+        if "many steps" in user:
+            back = next(i for i, m in enumerate(reversed(messages)) if m["role"] == "user")
+            done = sum(m["role"] == "tool" for m in messages[-back:])
+            return switch_on() if done < 3 else text("All three steps are done.")
         if "write file" in user:
             return text("I wrote **e2e_note.txt** for you.")
         if "remember" in user:
             return text("I'll remember that.")
         return text("Done, the test switch is on.")
-    if "switch on" in user:
-        return tool_call(
-            "call_service",
-            {"domain": "input_boolean", "service": "turn_on", "target": {"entity_id": SWITCH}},
-        )
+    if "switch on" in user or "many steps" in user:
+        return switch_on()
+    if "slow reply" in user:
+        return text("This one takes its time, word after word, until the very end.")
     if "write file" in user:
         return tool_call(
             "write_file", {"path": "e2e_note.txt", "content": "hello from the e2e test\n"}
@@ -165,8 +178,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
+        slow = "slow reply" in json.dumps(body["messages"][-1])
         for chunk in reply(body["messages"]):
             self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+            if slow:
+                self.wfile.flush()
+                time.sleep(0.4)
         usage = {
             "choices": [],
             "usage": {

@@ -5,6 +5,7 @@
 import {
   type AppendMessage,
   AssistantRuntimeProvider,
+  type ExternalStoreAdapter,
   type ExternalStoreThreadListAdapter,
   type ThreadMessageLike,
   useExternalStoreRuntime,
@@ -13,6 +14,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Item } from "../types";
 import { filesIn, fromFile, fromPhoto, photosIn } from "./attachments";
 import { usePanel, useStore } from "./hooks";
+import { wordsOf } from "./store";
 
 /** The items that make one runtime message: a sent message, a notice, or everything the
  * assistant said and did between two of those. */
@@ -97,6 +99,8 @@ function toMessage(group: Group, n: number): ThreadMessageLike {
   return { ...base, content: group.items.flatMap((item, i) => toPart(item, group.start + i)) };
 }
 
+type Queue = NonNullable<ExternalStoreAdapter<Group>["queue"]>;
+
 const textOf = (m: AppendMessage): string =>
   m.content.map((c) => (c.type === "text" ? c.text : "")).join("");
 
@@ -124,23 +128,41 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
       })),
       onSwitchToNewThread: () => store.newChat(),
       onSwitchToThread: (id) => store.open(real(id)),
+      onRename: (id, title) => store.renameConv(real(id), title),
       onDelete: (id) => store.removeConv(real(id)),
     };
   }, [store, threadKey, convId, convs, hits]);
+
+  // With a queue the composer stays open during a reply. The messages wait in the store
+  // (store.take), so this only shows them to the library.
+  const queued = useStore((s) => s.queued);
+  const queue = useMemo((): Queue => {
+    const take = (m: AppendMessage) => {
+      const sent = m.attachments ?? [];
+      const overCap = m.runConfig?.custom?.["overCap"] === true;
+      void store.take({ text: textOf(m), photos: photosIn(sent), files: filesIn(sent), overCap });
+    };
+    return {
+      items: queued.map((q) => {
+        const text = wordsOf(q.msg);
+        return { id: q.id, prompt: text, parts: [{ type: "text", text }] };
+      }),
+      steerItems: [],
+      enqueue: take,
+      // what the library calls for a message sent during a reply; ours all wait in line
+      steer: take,
+      move: () => undefined,
+      edit: () => undefined,
+      remove: (id) => store.unqueue(id),
+    };
+  }, [store, queued]);
 
   const runtime = useExternalStoreRuntime<Group>({
     messages,
     convertMessage: toMessage,
     isRunning: running,
-    onNew: async (m) => {
-      const sent = m.attachments ?? [];
-      await store.send({
-        text: textOf(m),
-        photos: photosIn(sent),
-        files: filesIn(sent),
-        overCap: m.runConfig?.custom?.["overCap"] === true,
-      });
-    },
+    onNew: async (m) => queue.enqueue(m),
+    queue,
     onReload: () => store.retry(),
     onCancel: () => store.stop(),
     onRespondToToolApproval: (r) => store.answer(r.approvalId, !!r.approved, r.reason ?? ""),

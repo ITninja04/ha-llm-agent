@@ -28,6 +28,7 @@ for (let i = 0; i < n; i++) {
   await page.waitForTimeout(800);
   const title = (await convs.nth(i).innerText()).trim().toLowerCase();
   const slug = title.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  for (const s of await panel.locator(".tool-run > summary").all()) await s.click();
   // Expand the cards that changed something (they have Undo), so the change shows;
   // lookups stay folded.
   for (const s of await panel.locator(".tool summary", { hasText: "Undo" }).all()) await s.click();

@@ -301,5 +301,18 @@
   "turn_log_download": "Beurtlogboek downloaden",
   "turn_log_empty": "Het beurtlogboek is leeg.",
   "turn_log_off": "Het beurtlogboek staat uit in de integratie-instellingen en bevat niets.",
-  "turn_log_saved": "{count} beurten opgeslagen."
+  "turn_log_saved": "{count} beurten opgeslagen.",
+  "steps": "{count} stappen",
+  "steps_failed": "{count} mislukt",
+  "thinking": "Denkt na",
+  "seconds": "{count} s",
+  "to_newest": "Naar nieuwste",
+  "queued": "Berichten in de wachtrij",
+  "queue_waits": "Wordt verstuurd als dit antwoord klaar is",
+  "queue_send": "Versturen als dit antwoord klaar is",
+  "queue_remove": "Uit de wachtrij halen",
+  "rename_chat": "Chat hernoemen",
+  "chat_name": "Naam van de chat",
+  "chat_working": "Nog bezig",
+  "reconnecting": "Verbinding verbroken. Opnieuw verbinden."
 }

@@ -33,6 +33,12 @@ page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+// Home Assistant's connection rejects with plain objects, which arrive above as "Object".
+await page.addInitScript(() =>
+  addEventListener("unhandledrejection", (e) => {
+    if (!(e.reason instanceof Error)) console.error(`unhandled rejection: ${JSON.stringify(e.reason)}`);
+  }),
+);
 page.on("dialog", (d) => d.accept());
 await page.addInitScript((t) => localStorage.setItem("hassTokens", JSON.stringify(t)), tokens);
 
@@ -614,6 +620,113 @@ for (const sel of [".row.user .msg-actions", ".msg-actions.acts"]) {
 }
 await page.screenshot({ path: `${shots}/llm-agent-10b-editor-phone.png` });
 await page.setViewportSize({ width: 1280, height: 800 });
+
+// 18b. several tool calls in a row fold into one line that opens
+await panel.getByRole("button", { name: "New chat" }).first().click();
+await fill("many steps please");
+await box.press("Enter");
+await panel.getByText("All three steps are done.").waitFor({ timeout: 30000 });
+await replyDone();
+const run = panel.locator(".tool-run");
+if ((await run.count()) !== 1) fail(`expected one folded run, got ${await run.count()}`);
+if (!(await run.locator("> summary").innerText()).includes("3 steps")) fail("the folded run does not count its steps");
+if (await run.locator(".tool").first().isVisible()) fail("the folded run shows its cards");
+await page.screenshot({ path: `${shots}/llm-agent-13-folded.png` });
+await run.locator("> summary").click();
+if ((await run.locator(".tool:visible").count()) !== 3) fail("opening the run does not show its three cards");
+
+// 18c. rename a chat, from the row; Escape leaves it alone, and the server keeps the name
+const active = panel.locator(".conv.active");
+await active.hover();
+await active.getByRole("button", { name: "Rename chat" }).click();
+const nameBox = panel.getByRole("textbox", { name: "Chat name" });
+await nameBox.fill("not this one");
+await nameBox.press("Escape");
+if ((await active.innerText()).includes("not this one")) fail("Escape saved the name");
+await active.hover();
+await active.getByRole("button", { name: "Rename chat" }).click();
+await nameBox.fill("E2E renamed");
+await nameBox.press("Enter");
+await panel.locator(".title", { hasText: "E2E renamed" }).waitFor({ timeout: 10000 });
+await page.reload();
+await panel.locator(".conv", { hasText: "E2E renamed" }).waitFor({ timeout: 30000 });
+await panel.locator(".msg.user", { hasText: "many steps" }).waitFor({ timeout: 30000 });
+
+// 18d. a message typed during a reply waits, goes out when it ends, and can be taken back
+await fill("slow reply one");
+await box.press("Enter");
+await panel.locator("button.send.stop").waitFor();
+await fill("queued and sent");
+await box.press("Enter");
+await fill("queued and removed");
+await panel.getByRole("button", { name: "Send when this reply ends" }).click();
+const waiting = panel.locator(".queued");
+if ((await waiting.count()) !== 2) fail(`expected two queued messages, got ${await waiting.count()}`);
+if ((await value()) !== "") fail("the queued text stayed in the box");
+await page.screenshot({ path: `${shots}/llm-agent-13b-queue.png` });
+await waiting.last().getByRole("button", { name: "Remove from the queue" }).click();
+await fill("still typing this");
+await panel.locator(".msg.user", { hasText: "queued and sent" }).waitFor({ timeout: 30000 });
+if (await waiting.count()) fail("the message stayed in the queue after it was sent");
+if ((await value()) !== "still typing this") fail(`sending the queued message changed the box: ${await value()}`);
+await panel.locator("button.stop").waitFor({ state: "detached", timeout: 15000 });
+if ((await userTexts()).some((s) => s.includes("queued and removed"))) fail("a removed message was sent");
+// Stop gives back what was queued instead of sending it
+await fill("slow reply two");
+await box.press("Enter");
+await panel.locator("button.send.stop").waitFor();
+await fill("not after a stop");
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: `${shots}/llm-agent-13d-running-phone.png` });
+await page.setViewportSize({ width: 1280, height: 800 });
+await box.press("Enter");
+await waiting.waitFor();
+await box.press("Escape");
+await panel.locator("button.stop").waitFor({ state: "detached", timeout: 15000 });
+if ((await value()) !== "not after a stop") fail(`Stop did not give the queued text back: ${await value()}`);
+await page.waitForTimeout(1000);
+if ((await userTexts()).some((s) => s.includes("not after a stop"))) fail("a queued message was sent after Stop");
+
+// 18e. another chat shows a dot while it works, and none once it is done
+await fill("slow reply three");
+await box.press("Enter");
+await panel.locator("button.send.stop").waitFor();
+await panel.locator(".conv", { hasText: "edited question" }).or(panel.locator(".conv", { hasText: "first question" })).first().click();
+const dot = panel.locator(".conv", { hasText: "E2E renamed" }).locator(".working");
+await dot.waitFor({ timeout: 5000 });
+await dot.waitFor({ state: "detached", timeout: 30000 });
+
+// 18f. scrolled up, a button leads back to the newest message
+await panel.locator(".conv", { hasText: "E2E renamed" }).click();
+await panel.locator(".msg.user", { hasText: "slow reply three" }).waitFor({ timeout: 15000 });
+const newest = panel.getByRole("button", { name: "Back to newest" });
+await page.setViewportSize({ width: 390, height: 500 });
+await page.waitForTimeout(300);
+if (await newest.count()) fail("Back to newest shows at the bottom");
+const list = panel.locator(".messages");
+await list.hover();
+await page.mouse.wheel(0, -400);
+await newest.waitFor({ timeout: 5000 });
+await page.screenshot({ path: `${shots}/llm-agent-13c-newest-phone.png` });
+await newest.click();
+await newest.waitFor({ state: "detached", timeout: 5000 });
+const gap = await list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+if (gap > 2) fail(`Back to newest stopped ${gap}px short`);
+await page.setViewportSize({ width: 1280, height: 800 });
+
+// 18g. a lost connection says so, and stops saying so once it is back. The connection is
+// held closed by Home Assistant's own suspend: with the browser set offline instead, closing
+// the socket can wait for an answer that never comes, and nothing learns it is gone.
+await page.evaluate(() => {
+  const { connection } = document.querySelector("home-assistant").hass;
+  connection.suspendReconnectUntil(new Promise((back) => (window.reconnect = back)));
+  connection.suspend();
+});
+await panel.locator(".offline").waitFor({ timeout: 10000 });
+await page.screenshot({ path: `${shots}/llm-agent-13e-offline.png` });
+await page.evaluate(() => window.reconnect());
+await panel.locator(".offline").waitFor({ state: "detached", timeout: 30000 });
+await fill("");
 
 // 19. a sent message renders its Markdown (a code block stays a code block) and shows a
 // picked entity as a chip with its name, while the model still gets the exact id

@@ -301,5 +301,18 @@
   "turn_log_download": "下載輪次日誌",
   "turn_log_empty": "輪次日誌為空。",
   "turn_log_off": "輪次日誌已在整合設定中關閉，沒有內容。",
-  "turn_log_saved": "已儲存 {count} 輪。"
+  "turn_log_saved": "已儲存 {count} 輪。",
+  "steps": "{count} 個步驟",
+  "steps_failed": "{count} 個失敗",
+  "thinking": "思考中",
+  "seconds": "{count} 秒",
+  "to_newest": "回到最新",
+  "queued": "排隊的訊息",
+  "queue_waits": "此回覆結束後傳送",
+  "queue_send": "在此回覆結束後傳送",
+  "queue_remove": "從佇列中移除",
+  "rename_chat": "重新命名對話",
+  "chat_name": "對話名稱",
+  "chat_working": "仍在執行",
+  "reconnecting": "連線已中斷，正在重新連線。"
 }

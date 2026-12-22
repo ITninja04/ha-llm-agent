@@ -1,6 +1,7 @@
 // The chat list: search, chats by day, delete. Rows come from the runtime's thread list
 // (runtime.tsx hands it our chats), so its state decides which one is open.
-import { ThreadListItemPrimitive, ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
+import { ThreadListItemPrimitive, ThreadListPrimitive, useAui, useAuiState } from "@assistant-ui/react";
+import { useState } from "react";
 import { Icon } from "../components/ui/icon";
 import { buttonVariants } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
@@ -73,7 +74,22 @@ function Row() {
   const store = usePanel();
   const c = useAuiState((s) => convOf(s.threadListItem.custom));
   const active = useAuiState((s) => s.threads.mainThreadId === s.threadListItem.id);
+  const working = useStore((s) => !!c && s.isWorking(c.id));
+  const aui = useAui();
+  const [naming, setNaming] = useState(false);
   if (!c) return null;
+  const action = (className: string) =>
+    cn(
+      buttonVariants({ variant: "ghost", size: "icon" }),
+      "p-[3px] opacity-0 group-hover/conv:opacity-100 focus-visible:opacity-100",
+      active && "touch:opacity-100",
+      className,
+    );
+  const rename = (title: string) => {
+    if (!naming) return; // Escape closed it, and losing the field to that is a blur too
+    setNaming(false);
+    aui.threadListItem().rename(title);
+  };
   return (
     <ThreadListItemPrimitive.Root
       className={cn(
@@ -81,7 +97,25 @@ function Row() {
         active && "active bg-accent text-foreground",
       )}
     >
+      {naming && (
+        <input
+          className="rename mx-1 min-w-0 flex-1 rounded-md border border-primary bg-card px-1.5 py-1 text-[13.5px] text-foreground outline-none touch:text-[16px]"
+          aria-label={t("chat_name")}
+          defaultValue={chatName(c.title)}
+          maxLength={120}
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => rename(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+            e.preventDefault(); // Escape would stop the running reply (layout.tsx)
+            if (e.key === "Enter") rename(e.currentTarget.value);
+            else setNaming(false);
+          }}
+        />
+      )}
       <ThreadListItemPrimitive.Trigger
+        hidden={naming}
         className={cn(
           "block min-w-0 flex-1 cursor-pointer self-stretch overflow-hidden py-[7px] pr-1 pl-2.5 text-left text-[13.5px] text-ellipsis whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
           active && "font-semibold",
@@ -100,6 +134,14 @@ function Row() {
             title={t("started_by_automation")}
           />
         )}
+        {working && (
+          <span
+            className="working mr-1.5 inline-block size-[7px] animate-blink rounded-full bg-primary align-[1px] motion-reduce:animate-none"
+            role="img"
+            title={t("chat_working")}
+            aria-label={t("chat_working")}
+          />
+        )}
         {chatName(c.title)}
         {c.snippet && c.snippet !== c.title && (
           <small className="block overflow-hidden text-[12px] font-normal text-ellipsis whitespace-nowrap text-muted-foreground">
@@ -107,12 +149,21 @@ function Row() {
           </small>
         )}
       </ThreadListItemPrimitive.Trigger>
-      <ThreadListItemPrimitive.Delete
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "icon" }),
-          "del p-[3px] opacity-0 group-hover/conv:opacity-100 hover:text-destructive focus-visible:opacity-100",
-          active && "touch:opacity-100",
+      <button
+        type="button"
+        hidden={naming}
+        // out of the row until it is wanted, so the name keeps the room
+        className={action(
+          cn("ren hidden group-focus-within/conv:inline-flex group-hover/conv:inline-flex", active && "touch:inline-flex"),
         )}
+        title={t("rename_chat")}
+        aria-label={t("rename_chat")}
+        onClick={() => setNaming(true)}
+      >
+        <Icon icon="mdi:pencil-outline" />
+      </button>
+      <ThreadListItemPrimitive.Delete
+        className={action("del hover:text-destructive")}
         title={t("delete")}
         aria-label={t("delete_chat")}
       >
