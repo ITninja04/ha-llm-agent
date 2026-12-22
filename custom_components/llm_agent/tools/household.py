@@ -16,6 +16,7 @@ from homeassistant.helpers import area_registry as ar
 
 from ..approval import Risk, classify_service
 from . import Tool, ToolContext, ToolError, ToolOutput, list_arg, num_arg, obj
+from .ask import TOOLS as ASK_TOOLS
 from .chats import PastChats, ReadChat
 from .states import TARGET_KEYS, CallService, GetHistory, compact_state, entity_area
 
@@ -303,4 +304,4 @@ def _strings(value: Any) -> list[str]:
 def member_tools() -> list[Tool]:
     # The chat tools check ctx.member themselves and show a member only their own
     # chats, exactly what the panel's chat list shows them.
-    return [HomeEntities(), HomeHistory(), HomeControl(), PastChats(), ReadChat()]
+    return [HomeEntities(), HomeHistory(), HomeControl(), PastChats(), ReadChat(), *ASK_TOOLS]

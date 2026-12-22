@@ -22,6 +22,7 @@ import { argsLine, CONTINUABLE, photoCount, toolIcon, toolLabel } from "./format
 import { useGroup, usePanel, useStore } from "./hooks";
 import { Elapsed, FileChip, Mark } from "./parts";
 import { hasPart, isBlank, roleOf } from "./runtime";
+import { QuestionCard } from "./question";
 import { Status, type Tool, ToolCard } from "./tool";
 
 type Of<K extends Item["kind"]> = Extract<Item, { kind: K }>;
@@ -199,9 +200,11 @@ function AssistantMessage() {
   const flush = () => {
     const run = work.filter((at) => folds(group.items[at]!));
     const steps = run.filter((at) => group.items[at]!.kind === "tool").length;
-    // one call needs no fold of its own, and notes with no call have no run to be in
+    // one call needs no fold of its own
     const folded = steps > 0 && run.length > 1;
     for (const at of work) {
+      // a note nobody has to read, with no run to be read in (a question's only step, say)
+      if (!steps && run.includes(at)) continue;
       if (!folded || !run.includes(at)) row(at);
       else if (at === run[0])
         rows.push(
@@ -225,10 +228,10 @@ function AssistantMessage() {
 
 type Step = Tool | Of<"notice">;
 
-/** Whether a step may be folded away. Never one that asks something, never a camera
+/** Whether a step may be folded away. Never one that asks or asked something, never a camera
  * picture, which is what the person asked to see, and never a note that something changed. */
 const folds = (item: Item): boolean =>
-  item.kind === "tool" ? item.status !== "waiting" && !item.approval && !item.image : item.kind === "notice" && !!item.quiet;
+  item.kind === "tool" ? item.status !== "waiting" && !item.approval && !item.image && !item.question : item.kind === "notice" && !!item.quiet;
 
 const REPLY_ROW = "row reply group/row relative flex flex-wrap items-start gap-3 pl-10 narrow:pl-0";
 
@@ -358,9 +361,14 @@ function TextPart({ text, status }: TextMessagePartProps) {
 }
 
 function ToolPart(p: ToolCallMessagePartProps) {
+  const item = p.artifact as Of<"tool">;
+  if (item.question)
+    return (
+      <QuestionCard question={item.question} open={item.status === "waiting"} onAnswer={(a) => p.addResult({ ...a })} />
+    );
   return (
     <ToolCard
-      item={p.artifact as Of<"tool">}
+      item={item}
       onAnswer={(approved, note) => {
         // a refused answer is told in the chat (store.answer); an answer to a card that
         // was already answered elsewhere has nothing to add

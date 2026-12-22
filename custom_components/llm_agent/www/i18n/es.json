@@ -313,5 +313,11 @@
   "queue_remove": "Quitar de la cola",
   "rename_chat": "Cambiar nombre del chat",
   "chat_name": "Nombre del chat",
-  "chat_working": "Sigue trabajando"
+  "chat_working": "Sigue trabajando",
+  "tool_ask_user": "pregunta para ti",
+  "announce_question": "El asistente pregunta: {question}",
+  "your_answer": "Tu respuesta:",
+  "other_answer": "O escribe otra respuesta",
+  "send_answer": "Enviar respuesta",
+  "no_answer": "Sin respuesta a tiempo"
 }

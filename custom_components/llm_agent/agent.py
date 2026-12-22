@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from difflib import get_close_matches
+from functools import partial
 import json
 import logging
 import time
@@ -97,6 +98,7 @@ from .reviewer import Review, review
 from .snapshots import Snapshots
 from .store import ConversationStore
 from .tools import LEAN_TOOLS, Tool, ToolContext, ToolError, build_tools, uses_lean_tools
+from .tools.ask import ASK_PROMPT, ASK_USER
 from .tools.household import member_tools
 from .tools.mcp import async_mcp_tools
 from .tools.reference import async_index, missing_text, page_name
@@ -585,6 +587,13 @@ class ChatRun:
         self.pending: dict[str, asyncio.Future[tuple[bool, str]]] = {}
         # approval events still waiting for an answer, replayed to late listeners
         self.open_approvals: dict[str, dict[str, Any]] = {}
+        # Questions waiting for an answer (tools/ask.py), and their events for late
+        # listeners. Kept apart from the approvals on purpose: an answer must never be
+        # able to resolve an approval.
+        self.questions: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        self.open_questions: dict[str, dict[str, Any]] = {}
+        # A question ran out of time this turn, so asking again would only wait again
+        self._unanswered = False
         self.text_so_far = ""
         self.task: asyncio.Task[None] | None = None
         self.long_price: tuple[int, Price] | None = None
@@ -626,6 +635,8 @@ class ChatRun:
             self.text_so_far += event["text"]
         elif event["type"] == "approval":
             self.open_approvals[event["call_id"]] = event
+        elif event["type"] == "question":
+            self.open_questions[event["call_id"]] = event
         for listener in list(self.listeners):
             listener(event)
 
@@ -634,7 +645,7 @@ class ChatRun:
         self.listeners.add(listener)
         if self.text_so_far:
             listener({"type": "delta", "text": self.text_so_far})
-        for event in self.open_approvals.values():
+        for event in (*self.open_approvals.values(), *self.open_questions.values()):
             listener(event)
 
     def answer(self, call_id: str, approved: bool, note: str = "") -> bool:
@@ -643,6 +654,47 @@ class ChatRun:
             return False
         fut.set_result((approved, note))
         return True
+
+    def answer_question(self, call_id: str, choice: int | None = None, text: str = "") -> bool:
+        """Answer an open question with one of its choices or, where it allows that, with
+        the person's own words. False when it is not open or did not offer that answer."""
+        fut = self.questions.get(call_id)
+        if fut is None or fut.done():
+            return False
+        asked = self.open_questions[call_id]["question"]
+        text = text.strip()
+        if choice is not None:
+            if text or not 0 <= choice < len(asked["choices"]):
+                return False
+            fut.set_result({"choice": choice})
+            return True
+        if not text or not asked["allow_text"]:
+            return False
+        fut.set_result({"text": text})
+        return True
+
+    async def _ask(self, call_id: str, question: dict[str, Any]) -> dict[str, Any]:
+        """Show a question and wait for the answer, as long as an approval waits. Returns
+        the question with "choice" or "text" added, or neither when nobody answered."""
+        if self.questions:
+            raise ToolError("One question at a time: wait for the answer to the open one first.")
+        if self._unanswered:
+            raise ToolError(
+                "Nobody answered your last question. Do not ask again in this turn; say in "
+                "your reply what you need to know."
+            )
+        fut: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
+        self.questions[call_id] = fut
+        self.emit({"type": "question", "call_id": call_id, "question": question})
+        try:
+            answer = await asyncio.wait_for(fut, APPROVAL_TIMEOUT)
+        except TimeoutError:
+            self._unanswered = True
+            answer = {}
+        finally:
+            self.questions.pop(call_id, None)
+            self.open_questions.pop(call_id, None)
+        return {**question, **answer}
 
     async def run(
         self,
@@ -669,6 +721,8 @@ class ChatRun:
             mcp_tools = await async_mcp_tools(self.hass, options, self.user_id)
             if mcp_tools:
                 offered = offered + mcp_tools
+        if self.unattended:  # nobody is there to tap an answer
+            offered = [t for t in offered if t.name != ASK_USER]
         tools = {t.name: t for t in offered}
         specs = [t.spec() for t in offered]
         # MCP tool names, descriptions and schemas are the servers' own text. Once they
@@ -730,6 +784,8 @@ class ChatRun:
             "acting, batch independent reads into one step, and do not repeat a call whose "
             "result you already have."
         )
+        if ASK_USER in tools:
+            system += "\n\n" + ASK_PROMPT
         if extra := options.get(CONF_EXTRA_PROMPT):
             system += "\n\nUser instructions:\n" + extra
         started_at, wall = time.time(), time.monotonic()
@@ -763,6 +819,7 @@ class ChatRun:
             "decisions": [],
         }
         self._reads = {}
+        self._unanswered = False
         last_stop: str | None = None
         compact_at = setting(options, CONF_COMPACT_AT)
         if compact_at and pconf.context_window:
@@ -964,13 +1021,19 @@ class ChatRun:
                     if steps > max_steps and not conv.get("stopped"):
                         self._stopped("tool_limit")
                     break
-                if watch and watch.due_every(steps, len(calls), max_steps):
+                # A question to the person is no work, so it is not counted. One that was
+                # never shown (bad arguments, a second one at once) is counted below, or a
+                # model that keeps getting it wrong would have no limit.
+                asks = sum(c.name == ASK_USER and c.name in tools for c in calls)
+                if watch and watch.due_every(steps, len(calls) - asks, max_steps):
                     # Runs while the tools run: its answer is for the next step.
                     pending = [(c.name, c.args) for c in calls]
                     check = asyncio.ensure_future(watch.ask(max_steps, pending))
-                steps += len(calls)
+                steps += len(calls) - asks
                 over = steps > max_steps
                 await self._run_calls(calls, tools, over)
+                shown = sum(bool(m.get("question")) for m in conv["messages"][-len(calls) :])
+                steps += asks - shown
                 if watch:
                     watch.record(
                         [(c.id, c.name, c.args) for c in calls],
@@ -1210,11 +1273,12 @@ class ChatRun:
         batch: list[ToolCall] = []
         results: dict[str, dict[str, Any]] = {}
         took: dict[str, int] = {}
+        asked = False  # whether a question came before the call in hand, in this same step
 
         async def timed(call: ToolCall) -> dict[str, Any]:
             begun = time.monotonic()
             try:
-                return await self._execute(ctx, call, tools, over)
+                return await self._execute(ctx, call, tools, over, asked)
             finally:
                 took[call.id] = round((time.monotonic() - begun) * 1000)
 
@@ -1235,6 +1299,7 @@ class ChatRun:
                     level = None
             if level is Level.READ and not over:
                 batch.append(call)
+                asked = asked or call.name == ASK_USER
                 continue
             await flush()
             results[call.id] = await timed(call)
@@ -1259,7 +1324,12 @@ class ChatRun:
                     self.record["repeats"] += 1
 
     async def _execute(
-        self, ctx: ToolContext, call: ToolCall, tools: dict[str, Tool], over: bool
+        self,
+        ctx: ToolContext,
+        call: ToolCall,
+        tools: dict[str, Tool],
+        over: bool,
+        asked: bool = False,
     ) -> dict[str, Any]:
         def result(content: Any, is_error: bool = False, **meta: Any) -> dict[str, Any]:
             text = (
@@ -1293,6 +1363,7 @@ class ChatRun:
                     "summary": meta.get("summary") or "",
                     "snapshot_id": meta.get("snapshot_id"),
                     "review": meta.get("review"),
+                    "question": meta.get("question"),
                     "preview": text[:1500],
                     "image": (
                         f"data:{images[0]['media_type']};base64,{images[0]['data']}"
@@ -1390,6 +1461,15 @@ class ChatRun:
                 decision="denied",
             )
         changes = risk.level is not Level.READ
+        if asked and changes:
+            # Written before the answer was known, so it cannot be what the person chose.
+            return result(
+                "Not run: you asked the user a question in the same step, so this was "
+                "decided before the answer. Read the answer, then call it again if it "
+                "still fits.",
+                True,
+                summary="Not run: waited for the answer",
+            )
         if mode == MODE_PLANNING and changes:
             await self._audit(call, risk, "denied", False, "planning mode", None)
             return result(
@@ -1589,6 +1669,8 @@ class ChatRun:
             # Set before running: even an error message can carry text from the web.
             self.conv["untrusted"] = True
         try:
+            if not self.unattended:
+                ctx = replace(ctx, ask=partial(self._ask, call.id))
             out = await tool.run(ctx, call.args)
         except ToolError as err:
             await self._audit(call, risk, decision, False, str(err), verdict, note=approval_note)
@@ -1633,8 +1715,10 @@ class ChatRun:
             decision=decision if risk.level is not Level.READ else None,
             review=_review_meta(verdict),
             images=out.images or None,
+            question=out.question,
         )
-        if repeat_key is not None and not out.images:  # a picture is never "the same"
+        # a picture is never "the same", and neither is what a person answers
+        if repeat_key is not None and not out.images and not out.question:
             if self._reads.get(repeat_key) == msg["content"]:
                 msg["content"] = REPEAT_NOTE
                 msg["repeat"] = True

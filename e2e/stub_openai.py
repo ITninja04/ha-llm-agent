@@ -6,6 +6,8 @@ Standard library only. Replies depend on the last user message:
   "managed run" -> the calls of MANAGED one by one, with a word in between, then a
                    confirmation. The Manager's checks are answered at /systemone: stuck at
                    call STUCK_AT, fine at every other one.
+  "question run" -> the switch, a question with two answers, the switch again, then a reply
+                    that repeats the answer it got
   "slow reply" -> a text reply that takes about five seconds
   "write file" -> write_file (risky, needs approval), then a confirmation
   "long story" -> a reply cut off at the length limit
@@ -122,6 +124,15 @@ def managed(done: int) -> list[dict]:
     return said + call
 
 
+def question_run(results: list[str]) -> list[dict]:
+    if len(results) == 1:
+        choices = [{"label": "Desk"}, {"label": "Shelf", "description": "the one by the window"}]
+        return tool_call("ask_user", {"question": "Which lamp do you mean?", "choices": choices})
+    if len(results) == 3:
+        return text(f"I was told: {results[1]}.")
+    return switch_on()
+
+
 def decision(state: dict) -> dict:
     calls = state["tool_calls_so_far"] + len(state.get("pending_calls", []))
     stuck = 0.9 if calls == STUCK_AT else 0.1
@@ -161,6 +172,10 @@ def reply(messages: list[dict]) -> list[dict]:
     if "managed run" in user:
         back = next(i for i, m in enumerate(reversed(messages)) if m["role"] == "user")
         return managed(sum(m["role"] == "tool" for m in messages[len(messages) - back :]))
+    if "question run" in user:
+        back = next(i for i, m in enumerate(reversed(messages)) if m["role"] == "user")
+        turn = messages[len(messages) - back :]
+        return question_run([m["content"] for m in turn if m["role"] == "tool"])
     if last["role"] == "tool":
         if "new dashboard" in user and "Not run: read the reference page" in str(last["content"]):
             return tool_call("read_reference", {"page": "dashboards"})

@@ -313,5 +313,11 @@
   "queue_remove": "Remove from the queue",
   "rename_chat": "Rename chat",
   "chat_name": "Chat name",
-  "chat_working": "Still working"
+  "chat_working": "Still working",
+  "tool_ask_user": "ask you",
+  "announce_question": "The assistant asks: {question}",
+  "your_answer": "Your answer:",
+  "other_answer": "Or type another answer",
+  "send_answer": "Send answer",
+  "no_answer": "No answer in time"
 }

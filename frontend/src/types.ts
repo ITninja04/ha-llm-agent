@@ -138,6 +138,7 @@ export type Item =
       review?: ReviewVerdict;
       reviewing?: boolean;
       image?: string;
+      question?: Question;
     }
   | {
       kind: "notice";
@@ -149,6 +150,18 @@ export type Item =
        * it, so it folds away with the steps around it. */
       quiet?: boolean;
     };
+
+/** A question to the person (tools/ask.py) with, once there is one, its answer: the number
+ * of a choice or their own words. Neither means nobody answered. */
+export interface Question {
+  question: string;
+  choices: { label: string; description?: string }[];
+  allow_text: boolean;
+  choice?: number;
+  text?: string;
+}
+
+export type Answer = { choice: number } | { text: string };
 
 export interface Approval {
   summary: string;
@@ -189,6 +202,7 @@ export type StoredMessage =
       decision: string | null;
       review?: ReviewVerdict | null;
       preview: string;
+      question?: Question;
       manager?: Note[];
     };
 
@@ -229,7 +243,9 @@ export type ChatEvent =
       preview: string;
       review?: ReviewVerdict | null;
       image?: string | null;
+      question?: Question | null;
     }
+  | { type: "question"; call_id: string; question: Question }
   | { type: "review_start"; call_id: string; model: string }
   | ({ type: "review"; call_id: string } & ReviewVerdict)
   | { type: "usage"; usage: Usage }

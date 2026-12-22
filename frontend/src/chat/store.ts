@@ -18,6 +18,7 @@ import { errText } from "../lib/utils";
 import { Mentions } from "../mentions";
 import { type PageContext, currentSelection } from "../pagecontext";
 import type {
+  Answer,
   AttachedFile,
   ChatEvent,
   Conversation,
@@ -1011,6 +1012,14 @@ export class PanelStore {
           ? t("announce_phone")
           : t("announce_approval");
         return;
+      case "question":
+        this.patchTool(
+          e.call_id,
+          { status: "waiting", question: e.question },
+          { kind: "tool", id: e.call_id, name: "ask_user", args: {}, status: "waiting" },
+        );
+        this.announce = t("announce_question", { question: e.question.question });
+        return;
       case "review_start":
         this.patchTool(e.call_id, { reviewing: true });
         return;
@@ -1030,6 +1039,7 @@ export class PanelStore {
           preview: e.preview,
           snapshotId: e.snapshot_id,
           approval: undefined,
+          ...(e.question ? { question: e.question } : {}),
         });
         // the model writes its next text after the tools
         this.push({ kind: "assistant", text: "" });
@@ -1055,6 +1065,12 @@ export class PanelStore {
         this.announce = t("announce_done");
         this.items = this.items.filter(
           (i) => !(i.kind === "assistant" && !i.text),
+        );
+        // Stopped while a card waited: no result comes for it, and nobody takes its answer.
+        this.items = this.items.map((i) =>
+          i.kind === "tool" && (i.status === "waiting" || i.status === "running")
+            ? { ...i, status: "error", approval: undefined, question: undefined }
+            : i,
         );
         queueMicrotask(() => {
           flushSync(() => undefined); // Send is back in Stop's place before focus is read
@@ -1130,6 +1146,25 @@ export class PanelStore {
       });
     } catch (err) {
       if (prior) this.patchTool(id, prior); // show the buttons again
+      this.push({ kind: "notice", text: errText(err), error: true });
+    }
+  }
+
+  async answerQuestion(id: string, answer: Answer): Promise<void> {
+    const card = this.items.find((i) => i.kind === "tool" && i.id === id && i.status === "waiting");
+    if (card?.kind !== "tool" || !card.question) return;
+    const open = card.question;
+    this.stepAt = Date.now(); // the time it waited is not the tool's
+    this.patchTool(id, { status: "running", question: { ...open, ...answer } });
+    try {
+      await this.ws.sendMessagePromise({
+        type: "llm_agent/answer",
+        conversation_id: this.convId,
+        call_id: id,
+        ...answer,
+      });
+    } catch (err) {
+      this.patchTool(id, { status: "waiting", question: open }); // let them try again
       this.push({ kind: "notice", text: errText(err), error: true });
     }
   }

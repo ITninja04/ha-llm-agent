@@ -313,5 +313,11 @@
   "queue_remove": "Retirer de la file d'attente",
   "rename_chat": "Renommer la discussion",
   "chat_name": "Nom de la discussion",
-  "chat_working": "Toujours en cours"
+  "chat_working": "Toujours en cours",
+  "tool_ask_user": "question pour vous",
+  "announce_question": "L'assistant demande : {question}",
+  "your_answer": "Votre réponse :",
+  "other_answer": "Ou saisissez une autre réponse",
+  "send_answer": "Envoyer la réponse",
+  "no_answer": "Pas de réponse à temps"
 }

@@ -196,6 +196,7 @@ export function toItems(messages: StoredMessage[]): Item[] {
         snapshotId: m.snapshot_id,
         undone: m.undone,
         review: m.review ?? undefined,
+        question: m.question,
       });
     }
     if (m.role !== "user") for (const n of m.manager ?? []) items.push({ kind: "notice", ...n });
@@ -206,6 +207,7 @@ export function toItems(messages: StoredMessage[]): Item[] {
 export function toolIcon(name: string): string {
   if (name === "shell") return "mdi:console";
   if (name === "call_service") return "mdi:play-circle-outline";
+  if (name === "ask_user") return "mdi:comment-question-outline";
   if (name === "undo") return "mdi:undo";
   if (name === "system") return "mdi:cog-outline";
   if (name === "ha_websocket") return "mdi:api";
