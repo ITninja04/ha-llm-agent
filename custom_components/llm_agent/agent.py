@@ -952,6 +952,7 @@ class ChatRun:
                                 "type": "notice",
                                 "text": f"The model used all {old:,} reply tokens thinking "
                                 f"and wrote nothing. Trying once more with {budget:,}.",
+                                "quiet": True,
                             }
                         )
                         continue
@@ -1120,7 +1121,15 @@ class ChatRun:
         if record is None:
             return None
         self._add_manager_usage(record)
-        self.emit({"type": "notice", "text": record["text"], "detail": record["detail"]})
+        # "quiet" tells the panel nobody has to read it: only a steer changed anything.
+        self.emit(
+            {
+                "type": "notice",
+                "text": record["text"],
+                "detail": record["detail"],
+                "quiet": not record["steer"],
+            }
+        )
         self.decide(f"{record['text']} (stuck {decision.stuck:.2f}, {at})")
         return record
 

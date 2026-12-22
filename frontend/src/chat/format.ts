@@ -233,10 +233,17 @@ export function toolIcon(name: string): string {
   return "mdi:wrench-outline";
 }
 
-/** A built-in tool's name in the user's language; MCP and unknown tools as they are. */
+/** The start of an MCP tool's name (tools/mcp.py): "mcp_", then the id Home Assistant gave
+ * the server, which says nothing to a person. */
+const MCP_START = /^mcp_(?:(?:[0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{32})_)?/;
+
+export const isMcp = (name: string): boolean => name.startsWith("mcp_");
+
+/** A built-in tool's name in the user's language; an MCP tool's without its server's id,
+ * and unknown tools as they are. */
 export function toolLabel(name: string): string {
   const key = `tool_${name}`;
-  return has(key) ? t(key) : name.replace(/_/g, " ");
+  return has(key) ? t(key) : (name.replace(MCP_START, "") || name).replace(/_+/g, " ").trim();
 }
 
 /** The server names a chat "New chat" until its first message gives it a title. */

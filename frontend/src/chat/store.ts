@@ -1039,7 +1039,9 @@ export class PanelStore {
         return;
       case "notice":
         if (e.stop) this.cutShort = true;
-        this.push({ kind: "notice", text: e.text, stop: e.stop, detail: e.detail });
+        this.push({ kind: "notice", text: e.text, stop: e.stop, detail: e.detail, quiet: e.quiet });
+        // the reply goes on after one of these, so what shows it is thinking stays
+        if (e.quiet !== undefined) this.push({ kind: "assistant", text: "" });
         return;
       case "error":
         this.cutShort = true;

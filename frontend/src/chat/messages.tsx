@@ -21,7 +21,7 @@ import { Badge } from "../components/ui/badge";
 import { argsLine, CONTINUABLE, photoCount, toolIcon, toolLabel } from "./format";
 import { useGroup, usePanel, useStore } from "./hooks";
 import { Elapsed, FileChip, Mark } from "./parts";
-import { isBlank } from "./runtime";
+import { hasPart, isBlank, roleOf } from "./runtime";
 import { Status, type Tool, ToolCard } from "./tool";
 
 type Of<K extends Item["kind"]> = Extract<Item, { kind: K }>;
@@ -121,7 +121,7 @@ function UserMessage() {
 
 /** Which message of the runtime's the item at `idx` starts (see groupItems). */
 function groupNumber(items: Item[], idx: number): number {
-  const said = (i: Item | undefined) => i?.kind === "assistant" || i?.kind === "tool";
+  const said = (i: Item | undefined) => !!i && roleOf(i) === "assistant";
   let n = 0;
   for (let i = 1; i <= idx; i++) if (!said(items[i]) || !said(items[i - 1])) n++;
   return n;
@@ -137,28 +137,39 @@ function SystemMessage() {
   const goOn = last && item.stop && CONTINUABLE.has(item.stop);
   return (
     <MessagePrimitive.Root className="contents">
-      <div
-        className={cn(
-          "notice inline-flex max-w-[90%] items-center gap-1 self-center rounded-full bg-muted py-[5px] px-3.5 text-center text-[12.5px] text-muted-foreground",
-          goOn && "pr-1.5",
-          item.error && "error bg-destructive/10 text-destructive",
-        )}
-      >
-        {item.detail ? (
-          <details>
-            <summary>{item.text}</summary>
-            {item.detail}
-          </details>
-        ) : (
-          item.text
-        )}
+      <Notice item={item} className={cn(goOn && "pr-1.5")}>
         {goOn && (
           <Button variant="secondary" size="sm" className="ml-2" onClick={() => store.continueTurn(item.stop === "spend_cap")}>
             {t(item.stop === "spend_cap" ? "continue_anyway" : "continue")}
           </Button>
         )}
-      </div>
+      </Notice>
     </MessagePrimitive.Root>
+  );
+}
+
+function Notice({ item, className, children }: { item: Of<"notice">; className?: string; children?: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "notice inline-flex max-w-[90%] items-center gap-1 self-center rounded-full bg-muted py-[5px] px-3.5 text-center text-[12.5px] text-muted-foreground",
+        item.error && "error bg-destructive/10 text-destructive",
+        className,
+      )}
+    >
+      <NoticeText item={item} />
+      {children}
+    </div>
+  );
+}
+
+function NoticeText({ item }: { item: Of<"notice"> }) {
+  if (!item.detail) return item.text;
+  return (
+    <details>
+      <summary>{item.text}</summary>
+      {item.detail}
+    </details>
   );
 }
 
@@ -166,47 +177,71 @@ function AssistantMessage() {
   const group = useGroup();
   if (!group) return null; // the runtime's own stand-in for a reply; ours is a blank item
   let parts = 0;
-  const part = group.items.map((item) => (isBlank(item) ? -1 : parts++));
+  const part = group.items.map((item) => (hasPart(item) ? parts++ : -1));
   const rows: ReactNode[] = [];
-  for (let i = 0; i < group.items.length; i++) {
-    const place = {
-      first: i === 0 && (group.after === undefined || group.after === "user"),
-      spaced: i === 0 && group.after === "user",
-    };
-    const run = toolRun(group.items, i);
-    if (run.length > 1) {
-      rows.push(<ToolRun key={i} tools={run.map((at) => ({ item: group.items[at] as Tool, part: part[at]! }))} {...place} />);
-      i = run[run.length - 1]!;
-    } else rows.push(<ReplyRow key={i} item={group.items[i]!} idx={group.start + i} part={part[i]!} {...place} />);
-  }
+  const row = (at: number) => {
+    const item = group.items[at]!;
+    rows.push(
+      item.kind === "notice" ? (
+        <Notice key={at} item={item} />
+      ) : (
+        <ReplyRow key={at} item={item} idx={group.start + at} part={part[at]!} {...place()} />
+      ),
+    );
+  };
+  const place = () => ({
+    first: !rows.length && (group.after === undefined || group.after === "user"),
+    spaced: !rows.length && group.after === "user",
+  });
+  // What was done between two pieces of text is one row, however many calls it took. What
+  // the person has to see stands outside it, in order, and does not end it.
+  let work: number[] = [];
+  const flush = () => {
+    const run = work.filter((at) => folds(group.items[at]!));
+    const steps = run.filter((at) => group.items[at]!.kind === "tool").length;
+    // one call needs no fold of its own, and notes with no call have no run to be in
+    const folded = steps > 0 && run.length > 1;
+    for (const at of work) {
+      if (!folded || !run.includes(at)) row(at);
+      else if (at === run[0])
+        rows.push(
+          <ToolRun key={at} steps={run.map((n) => ({ item: group.items[n] as Step, part: part[n]! }))} {...place()} />,
+        );
+    }
+    work = [];
+  };
+  group.items.forEach((item, at) => {
+    if (item.kind === "tool" || item.kind === "notice") work.push(at);
+    // A blank reply is only the place for text that may come, and the last one shows that
+    // the model is thinking. It ends nothing.
+    else if (!isBlank(item) || at === group.items.length - 1) {
+      flush();
+      row(at);
+    }
+  });
+  flush();
   return <MessagePrimitive.Root className="contents">{rows}</MessagePrimitive.Root>;
 }
 
-/** Whether a tool call may be folded away. Never one that asks something, and never a
- * camera picture, which is what the person asked to see. */
-const folds = (item: Item | undefined): boolean =>
-  item?.kind === "tool" && item.status !== "waiting" && !item.approval && !item.image;
+type Step = Tool | Of<"notice">;
 
-/** Where the calls of the run that starts at `at` sit. Blank replies between two calls do
- * not end a run: the panel puts one after every result, for the text that may come. */
-function toolRun(items: Item[], at: number): number[] {
-  const run: number[] = [];
-  for (let i = at; i < items.length; i++) {
-    if (folds(items[i])) run.push(i);
-    else if (!run.length || !isBlank(items[i]!)) break;
-  }
-  return run;
-}
+/** Whether a step may be folded away. Never one that asks something, never a camera
+ * picture, which is what the person asked to see, and never a note that something changed. */
+const folds = (item: Item): boolean =>
+  item.kind === "tool" ? item.status !== "waiting" && !item.approval && !item.image : item.kind === "notice" && !!item.quiet;
 
 const REPLY_ROW = "row reply group/row relative flex flex-wrap items-start gap-3 pl-10 narrow:pl-0";
 
-/** Several tool calls in a row, as one line that opens: what is being done now, or how
- * many steps it took. */
-function ToolRun(p: { tools: { item: Tool; part: number }[]; first: boolean; spaced: boolean }) {
+/** The steps between two pieces of text, as one line that opens: what is being done now,
+ * or how many calls it took. */
+function ToolRun(p: { steps: { item: Step; part: number }[]; first: boolean; spaced: boolean }) {
   const toolsOpen = useStore((s) => s.prefs.toolsOpen);
-  const now = p.tools.filter(({ item }) => item.status === "running").at(-1)?.item;
-  const failed = p.tools.filter(({ item }) => item.status === "error").length;
-  const names = [...new Set(p.tools.map(({ item }) => toolLabel(item.name)))].join(", ");
+  const tools = p.steps.map(({ item }) => item).filter((item) => item.kind === "tool");
+  const now = tools.filter((item) => item.status === "running").at(-1);
+  // a single call with a note is named like the call it is
+  const named = now ?? (tools.length === 1 ? tools[0] : undefined);
+  const failed = tools.filter((item) => item.status === "error").length;
+  const names = [...new Set(tools.map((item) => toolLabel(item.name)))].join(", ");
   return (
     <div className={cn(REPLY_ROW, p.spaced && "mt-1")}>
       {p.first && <Mark className="avatar absolute top-0 left-0 narrow:hidden" aria-hidden />}
@@ -216,16 +251,16 @@ function ToolRun(p: { tools: { item: Tool; part: number }[]; first: boolean; spa
       >
         <summary className="flex cursor-pointer list-none items-center gap-2.5 px-2.5 py-2 hover:bg-softer [&::-webkit-details-marker]:hidden">
           <span className="inline-flex size-[26px] flex-none items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Icon icon={now ? toolIcon(now.name) : "mdi:format-list-checks"} />
+            <Icon icon={named ? toolIcon(named.name) : "mdi:format-list-checks"} />
           </span>
           <span className="flex-none font-semibold first-letter:uppercase">
-            {now ? toolLabel(now.name) : t("steps", { count: p.tools.length })}
+            {named ? toolLabel(named.name) : t("steps", { count: tools.length })}
           </span>
           <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground">
-            {now ? argsLine(now.args) : names}
+            {named ? (named.summary ?? argsLine(named.args)) : names}
           </span>
           {now && <Elapsed />}
-          {now && <Badge>{t("steps", { count: p.tools.length })}</Badge>}
+          {now && tools.length > 1 && <Badge>{t("steps", { count: tools.length })}</Badge>}
           {failed > 0 && <Badge variant="destructive">{t("steps_failed", { count: failed })}</Badge>}
           <Status status={now ? "running" : "ok"} />
           <Icon
@@ -235,9 +270,15 @@ function ToolRun(p: { tools: { item: Tool; part: number }[]; first: boolean; spa
           />
         </summary>
         <div className="flex flex-col gap-2 border-t border-border bg-softer p-2">
-          {p.tools.map(({ part }) => (
-            <MessagePrimitive.PartByIndex key={part} index={part} components={PARTS} />
-          ))}
+          {p.steps.map(({ item, part }, i) =>
+            item.kind === "tool" ? (
+              <MessagePrimitive.PartByIndex key={i} index={part} components={PARTS} />
+            ) : (
+              <div key={i} className="step-note px-2.5 text-[12.5px] text-muted-foreground">
+                <NoticeText item={item} />
+              </div>
+            ),
+          )}
         </div>
       </details>
     </div>

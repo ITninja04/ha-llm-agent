@@ -139,7 +139,16 @@ export type Item =
       reviewing?: boolean;
       image?: string;
     }
-  | { kind: "notice"; text: string; error?: boolean; stop?: string; detail?: string };
+  | {
+      kind: "notice";
+      text: string;
+      error?: boolean;
+      stop?: string;
+      detail?: string;
+      /** Set on what the assistant's own work leaves behind: true when nobody has to read
+       * it, so it folds away with the steps around it. */
+      quiet?: boolean;
+    };
 
 export interface Approval {
   summary: string;
@@ -187,6 +196,8 @@ export type StoredMessage =
 export interface Note {
   text: string;
   detail: string;
+  /** false where the Manager stepped in */
+  quiet: boolean;
 }
 
 export type ChatEvent =
@@ -222,7 +233,7 @@ export type ChatEvent =
   | { type: "review_start"; call_id: string; model: string }
   | ({ type: "review"; call_id: string } & ReviewVerdict)
   | { type: "usage"; usage: Usage }
-  | { type: "notice"; text: string; stop?: string; detail?: string }
+  | { type: "notice"; text: string; stop?: string; detail?: string; quiet?: boolean }
   | { type: "error"; message: string }
   | { type: "done"; usage: Usage };
 
