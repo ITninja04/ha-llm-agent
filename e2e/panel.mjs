@@ -724,9 +724,13 @@ await page.waitForFunction(() => !document.querySelector("home-assistant").hass.
 await page.waitForTimeout(1000);
 if (!(await panel.locator("button.send.stop").count())) fail("the reply ended before the connection was back, so this tests nothing");
 await page.evaluate(() => window.reconnect());
-await panel.locator("button.stop").waitFor({ state: "detached", timeout: 30000 });
 const whole = "This one takes its time, word after word, until the very end.";
-const after = (await panel.locator(".messages").innerText()).split("slow reply four")[1] ?? "";
+const afterFour = async () => (await panel.locator(".messages").innerText()).split("slow reply four")[1] ?? "";
+// Wait for the text, not for Stop to go: Stop is also away for a moment while the chat is
+// read again, before the panel is back on the reply.
+for (let i = 0; i < 100 && !(await afterFour()).includes(whole); i++) await page.waitForTimeout(200);
+await replyDone();
+const after = await afterFour();
 if (after.split(whole).length !== 2) fail(`the reply is not there once after reconnecting: ${JSON.stringify(after)}`);
 
 // 19. a sent message renders its Markdown (a code block stays a code block) and shows a
