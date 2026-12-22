@@ -301,5 +301,18 @@
   "turn_log_download": "Turn-Protokoll herunterladen",
   "turn_log_empty": "Das Turn-Protokoll ist leer.",
   "turn_log_off": "Das Turn-Protokoll ist in den Integrationseinstellungen ausgeschaltet und enthält nichts.",
-  "turn_log_saved": "{count} Runden gespeichert."
+  "turn_log_saved": "{count} Runden gespeichert.",
+  "steps": "{count} Schritte",
+  "steps_failed": "{count} fehlgeschlagen",
+  "thinking": "Denkt nach",
+  "seconds": "{count} s",
+  "to_newest": "Zum Neuesten",
+  "queued": "Wartende Nachrichten",
+  "queue_waits": "Wird gesendet, wenn diese Antwort fertig ist",
+  "queue_send": "Nach dieser Antwort senden",
+  "queue_remove": "Aus der Warteschlange entfernen",
+  "rename_chat": "Chat umbenennen",
+  "chat_name": "Chatname",
+  "chat_working": "Arbeitet noch",
+  "reconnecting": "Verbindung verloren. Verbinde neu."
 }

@@ -1,10 +1,11 @@
 // Small pieces shared by the chat's rows and the composer.
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import { Icon } from "../components/ui/icon";
 import { IconButton } from "../components/ui/icon-button";
 import { t } from "../i18n";
 import { cn } from "../lib/utils";
 import type { AttachedFile } from "../types";
+import { usePanel } from "./hooks";
 import { FILE_ICONS, fileLabel, fmtBytes } from "./files";
 
 /** The assistant's mark: beside a reply, and by the panel's name in the chat list. */
@@ -18,6 +19,26 @@ export function Mark({ className, ...props }: ComponentProps<"span">) {
       {...props}
     >
       <Icon icon="mdi:robot-happy-outline" />
+    </span>
+  );
+}
+
+/** How long the step being worked on has taken, from three seconds up: most steps are
+ * quicker, and a number that flashes by says nothing. Hidden from screen readers, which
+ * would read the chat's log out again every second. */
+export function Elapsed({ before = "" }: { before?: string }) {
+  const store = usePanel();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const count = store.stepAt ? Math.floor((Date.now() - store.stepAt) / 1000) : 0;
+  if (count < 3) return null;
+  return (
+    <span className="elapsed flex-none text-[12.5px] text-muted-foreground tabular-nums" aria-hidden>
+      {before}
+      {t("seconds", { count })}
     </span>
   );
 }

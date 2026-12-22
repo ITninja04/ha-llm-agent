@@ -301,5 +301,18 @@
   "turn_log_download": "Télécharger le journal des tours",
   "turn_log_empty": "Le journal des tours est vide.",
   "turn_log_off": "Le journal des tours est désactivé dans les paramètres de l'intégration et ne contient rien.",
-  "turn_log_saved": "{count} tours enregistrés."
+  "turn_log_saved": "{count} tours enregistrés.",
+  "steps": "{count} étapes",
+  "steps_failed": "{count} en échec",
+  "thinking": "Réflexion",
+  "seconds": "{count} s",
+  "to_newest": "Aller au plus récent",
+  "queued": "Messages en attente",
+  "queue_waits": "Partira à la fin de cette réponse",
+  "queue_send": "Envoyer à la fin de cette réponse",
+  "queue_remove": "Retirer de la file d'attente",
+  "rename_chat": "Renommer la discussion",
+  "chat_name": "Nom de la discussion",
+  "chat_working": "Toujours en cours",
+  "reconnecting": "Connexion perdue. Reconnexion."
 }

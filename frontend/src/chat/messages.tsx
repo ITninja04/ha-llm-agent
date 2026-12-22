@@ -7,7 +7,7 @@ import {
   ThreadPrimitive,
   type ToolCallMessagePartProps,
 } from "@assistant-ui/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../components/ui/button";
 import { Icon } from "../components/ui/icon";
 import { IconButton } from "../components/ui/icon-button";
@@ -17,11 +17,12 @@ import { renderMarkdown } from "../markdown";
 import { withChips } from "../mentions";
 import type { Item } from "../types";
 import { fileOf, photoOf } from "./attachments";
-import { CONTINUABLE, photoCount } from "./format";
+import { Badge } from "../components/ui/badge";
+import { argsLine, CONTINUABLE, photoCount, toolIcon, toolLabel } from "./format";
 import { useGroup, usePanel, useStore } from "./hooks";
-import { FileChip, Mark } from "./parts";
+import { Elapsed, FileChip, Mark } from "./parts";
 import { isBlank } from "./runtime";
-import { ToolCard } from "./tool";
+import { Status, type Tool, ToolCard } from "./tool";
 
 type Of<K extends Item["kind"]> = Extract<Item, { kind: K }>;
 
@@ -37,7 +38,7 @@ function UserMessage() {
   const store = usePanel();
   const idx = group?.start ?? -1;
   const edited = useStore((s) => s.editAt === idx);
-  const canEdit = useStore((s) => !!s.convId && !s.running);
+  const canEdit = useStore((s) => !!s.convId && !s.running && !s.queued.length);
   const isLast = useStore((s) => s.lastUserIndex() === idx);
   if (!group) return null;
   const item = group.items[0] as Of<"user">;
@@ -164,20 +165,82 @@ function SystemMessage() {
 function AssistantMessage() {
   const group = useGroup();
   if (!group) return null; // the runtime's own stand-in for a reply; ours is a blank item
-  let part = 0;
+  let parts = 0;
+  const part = group.items.map((item) => (isBlank(item) ? -1 : parts++));
+  const rows: ReactNode[] = [];
+  for (let i = 0; i < group.items.length; i++) {
+    const place = {
+      first: i === 0 && (group.after === undefined || group.after === "user"),
+      spaced: i === 0 && group.after === "user",
+    };
+    const run = toolRun(group.items, i);
+    if (run.length > 1) {
+      rows.push(<ToolRun key={i} tools={run.map((at) => ({ item: group.items[at] as Tool, part: part[at]! }))} {...place} />);
+      i = run[run.length - 1]!;
+    } else rows.push(<ReplyRow key={i} item={group.items[i]!} idx={group.start + i} part={part[i]!} {...place} />);
+  }
+  return <MessagePrimitive.Root className="contents">{rows}</MessagePrimitive.Root>;
+}
+
+/** Whether a tool call may be folded away. Never one that asks something, and never a
+ * camera picture, which is what the person asked to see. */
+const folds = (item: Item | undefined): boolean =>
+  item?.kind === "tool" && item.status !== "waiting" && !item.approval && !item.image;
+
+/** Where the calls of the run that starts at `at` sit. Blank replies between two calls do
+ * not end a run: the panel puts one after every result, for the text that may come. */
+function toolRun(items: Item[], at: number): number[] {
+  const run: number[] = [];
+  for (let i = at; i < items.length; i++) {
+    if (folds(items[i])) run.push(i);
+    else if (!run.length || !isBlank(items[i]!)) break;
+  }
+  return run;
+}
+
+const REPLY_ROW = "row reply group/row relative flex flex-wrap items-start gap-3 pl-10 narrow:pl-0";
+
+/** Several tool calls in a row, as one line that opens: what is being done now, or how
+ * many steps it took. */
+function ToolRun(p: { tools: { item: Tool; part: number }[]; first: boolean; spaced: boolean }) {
+  const toolsOpen = useStore((s) => s.prefs.toolsOpen);
+  const now = p.tools.filter(({ item }) => item.status === "running").at(-1)?.item;
+  const failed = p.tools.filter(({ item }) => item.status === "error").length;
+  const names = [...new Set(p.tools.map(({ item }) => toolLabel(item.name)))].join(", ");
   return (
-    <MessagePrimitive.Root className="contents">
-      {group.items.map((item, i) => (
-        <ReplyRow
-          key={i}
-          item={item}
-          idx={group.start + i}
-          part={isBlank(item) ? -1 : part++}
-          first={i === 0 && (group.after === undefined || group.after === "user")}
-          spaced={i === 0 && group.after === "user"}
-        />
-      ))}
-    </MessagePrimitive.Root>
+    <div className={cn(REPLY_ROW, p.spaced && "mt-1")}>
+      {p.first && <Mark className="avatar absolute top-0 left-0 narrow:hidden" aria-hidden />}
+      <details
+        open={toolsOpen}
+        className="tool-run group/run min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card text-[13.5px]"
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-2.5 px-2.5 py-2 hover:bg-softer [&::-webkit-details-marker]:hidden">
+          <span className="inline-flex size-[26px] flex-none items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <Icon icon={now ? toolIcon(now.name) : "mdi:format-list-checks"} />
+          </span>
+          <span className="flex-none font-semibold first-letter:uppercase">
+            {now ? toolLabel(now.name) : t("steps", { count: p.tools.length })}
+          </span>
+          <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground">
+            {now ? argsLine(now.args) : names}
+          </span>
+          {now && <Elapsed />}
+          {now && <Badge>{t("steps", { count: p.tools.length })}</Badge>}
+          {failed > 0 && <Badge variant="destructive">{t("steps_failed", { count: failed })}</Badge>}
+          <Status status={now ? "running" : "ok"} />
+          <Icon
+            icon="mdi:chevron-down"
+            size={18}
+            className="flex-none text-muted-foreground transition-transform duration-150 group-open/run:rotate-180"
+          />
+        </summary>
+        <div className="flex flex-col gap-2 border-t border-border bg-softer p-2">
+          {p.tools.map(({ part }) => (
+            <MessagePrimitive.PartByIndex key={part} index={part} components={PARTS} />
+          ))}
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -191,7 +254,7 @@ function ReplyRow(p: { item: Item; idx: number; part: number; first: boolean; sp
   return (
     <div
       className={cn(
-        "row reply group/row relative flex flex-wrap items-start gap-3 pl-10 narrow:pl-0",
+        REPLY_ROW,
         p.spaced && "mt-1",
       )}
     >
@@ -239,6 +302,7 @@ function Typing() {
       <span className={dot} />
       <span className={cn(dot, "[animation-delay:0.2s]")} />
       <span className={cn(dot, "[animation-delay:0.4s]")} />
+      <Elapsed before={`${t("thinking")}, `} />
     </div>
   );
 }

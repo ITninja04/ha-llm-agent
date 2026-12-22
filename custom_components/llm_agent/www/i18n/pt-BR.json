@@ -301,5 +301,18 @@
   "turn_log_download": "Baixar registro de turnos",
   "turn_log_empty": "O registro de turnos está vazio.",
   "turn_log_off": "O registro de turnos está desligado nas configurações da integração e não contém nada.",
-  "turn_log_saved": "{count} turnos salvos."
+  "turn_log_saved": "{count} turnos salvos.",
+  "steps": "{count} etapas",
+  "steps_failed": "{count} com falha",
+  "thinking": "Pensando",
+  "seconds": "{count} s",
+  "to_newest": "Ir para o mais recente",
+  "queued": "Mensagens na fila",
+  "queue_waits": "Será enviada quando esta resposta terminar",
+  "queue_send": "Enviar quando esta resposta terminar",
+  "queue_remove": "Remover da fila",
+  "rename_chat": "Renomear chat",
+  "chat_name": "Nome do chat",
+  "chat_working": "Ainda trabalhando",
+  "reconnecting": "Conexão perdida. Reconectando."
 }

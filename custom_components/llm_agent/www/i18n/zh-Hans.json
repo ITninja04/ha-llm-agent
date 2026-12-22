@@ -301,5 +301,18 @@
   "turn_log_download": "下载轮次日志",
   "turn_log_empty": "轮次日志为空。",
   "turn_log_off": "轮次日志已在集成设置中关闭，没有内容。",
-  "turn_log_saved": "已保存 {count} 轮。"
+  "turn_log_saved": "已保存 {count} 轮。",
+  "steps": "{count} 个步骤",
+  "steps_failed": "{count} 个失败",
+  "thinking": "思考中",
+  "seconds": "{count} 秒",
+  "to_newest": "回到最新",
+  "queued": "排队的消息",
+  "queue_waits": "此回复结束后发送",
+  "queue_send": "在此回复结束后发送",
+  "queue_remove": "从队列中移除",
+  "rename_chat": "重命名对话",
+  "chat_name": "对话名称",
+  "chat_working": "仍在运行",
+  "reconnecting": "连接已断开，正在重新连接。"
 }

@@ -59,6 +59,31 @@ export interface Outgoing {
   overCap?: boolean;
 }
 
+/** A message typed while a reply is still being written, waiting for its turn. */
+export interface Queued {
+  id: string;
+  msg: Outgoing;
+  /** the page the person was on when they typed it */
+  page: PageContext | undefined;
+}
+
+/** What is sent as the message's text. The server needs some, and file names make a better
+ * chat title than a placeholder. */
+export function wordsOf(msg: Outgoing): string {
+  const text = msg.text.trim();
+  if (text) return text;
+  if (msg.files.length) return `(${msg.files.map((f) => f.name).join(", ")})`;
+  return msg.photos.length ? "(photo)" : "";
+}
+
+/** How long a dropped connection may last before the chat says so. A phone coming back to
+ * the app reconnects in well under a second, and a flash of a warning helps nobody. */
+const OFFLINE_AFTER_MS = 1000;
+/** How often to ask which other chats are still working, while some are. */
+const WORKING_POLL_MS = 5000;
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
 /** Fields that are not drawn. Every other field tells the components when it is set. */
 const QUIET = new Set([
   "host",
@@ -74,8 +99,12 @@ const QUIET = new Set([
   "unsub",
   "unwatch",
   "started",
-  "stickToBottom",
   "lastTop",
+  "stepAt",
+  "cutShort",
+  "queueIds",
+  "offlineTimer",
+  "workingTimer",
   "renderTimer",
   "searchTimer",
   "mentionStart",
@@ -83,6 +112,7 @@ const QUIET = new Set([
   "loadingModels",
   "subscribe",
   "onReady",
+  "onLost",
   "reloaded",
   "mountBox",
   "watchMessages",
@@ -117,6 +147,13 @@ export class PanelStore {
   items: Item[] = [];
   usage: Usage = EMPTY_USAGE;
   running = false;
+  /** Messages waiting for the running reply to end. Kept here and not in assistant-ui's
+   * own queue, because the store is what knows when a reply ended and how. */
+  queued: readonly Queued[] = [];
+  /** Chats the server is still working on. */
+  working: readonly string[] = [];
+  /** The connection to Home Assistant is gone and is being made again. */
+  offline = false;
   /** Read out by screen readers: replies finished, approvals waiting, errors. */
   announce = "";
   /** Index in `items` of the sent message being edited, or -1. */
@@ -159,7 +196,15 @@ export class PanelStore {
   /** @Name labels in the composer and the exact ids they stand for (see mentions.ts). */
   private picked = new Mentions();
   private scroller: HTMLElement | undefined = undefined;
-  private stickToBottom = true;
+  /** Follow the newest message. Off once the person scrolls up. */
+  stickToBottom = true;
+  /** When the step being worked on began, or 0 when this panel did not see it begin. */
+  stepAt = 0;
+  /** The running reply was stopped or failed, so what is queued is not sent after it. */
+  private cutShort = false;
+  private queueIds = 0;
+  private offlineTimer: number | undefined = undefined;
+  private workingTimer: number | undefined = undefined;
   private lastTop = 0;
   private mentionStart = -1;
   private searchTimer: number | undefined = undefined;
@@ -239,7 +284,12 @@ export class PanelStore {
   /** The panel left the page. What it shows is kept, in case it comes back; what would
    * hold on to it from outside (the socket, the words, an open settings flow) is let go. */
   disconnected(): void {
+    this.returnQueued();
     this.listening?.removeEventListener?.("ready", this.onReady);
+    this.listening?.removeEventListener?.("disconnected", this.onLost);
+    this.online();
+    clearTimeout(this.workingTimer);
+    this.workingTimer = undefined;
     this.listening = undefined;
     this.unwatch?.();
     this.unwatch = undefined;
@@ -389,12 +439,24 @@ export class PanelStore {
   /** After the socket reconnects, subscriptions are gone (sends are never resent), so
    * read the open chat again: it reattaches if the reply is still going. */
   readonly onReady = (): void => {
+    this.online();
     if (this.running && this.convId) void this.open(this.convId).catch(() => undefined);
   };
+
+  readonly onLost = (): void => {
+    this.offlineTimer ??= window.setTimeout(() => (this.offline = true), OFFLINE_AFTER_MS);
+  };
+
+  private online(): void {
+    clearTimeout(this.offlineTimer);
+    this.offlineTimer = undefined;
+    this.offline = false;
+  }
 
   async init(): Promise<void> {
     this.listening = this.ws;
     this.ws.addEventListener?.("ready", this.onReady);
+    this.ws.addEventListener?.("disconnected", this.onLost);
     await loadLanguage(this.hass?.locale?.language);
     try {
       this.info = await this.ws.sendMessagePromise<Info>({
@@ -428,6 +490,54 @@ export class PanelStore {
       type: "llm_agent/conversations/list",
     });
     pruneDrafts(this.draftKey, this.convs);
+    void this.readWorking();
+  }
+
+  /** Which chats are being worked on. Nothing tells the panel when another chat's reply
+   * ends, so while there is one it asks again, and reads the list once more at the end:
+   * the chat may have a title by then. */
+  private async readWorking(): Promise<void> {
+    let running: string[];
+    try {
+      ({ running } = await this.ws.sendMessagePromise<Info>({ type: "llm_agent/info" }));
+    } catch {
+      return;
+    }
+    this.setWorking(running);
+  }
+
+  private setWorking(running: string[]): void {
+    const others = (ids: readonly string[]) => ids.filter((id) => id !== this.convId);
+    const ended = others(this.working).some((id) => !running.includes(id));
+    if (running.join() !== this.working.join()) this.working = running;
+    clearTimeout(this.workingTimer);
+    this.workingTimer = undefined;
+    if (ended) void this.refreshList().catch(() => undefined);
+    else if (others(running).length && this.started)
+      this.workingTimer = window.setTimeout(() => void this.readWorking(), WORKING_POLL_MS);
+  }
+
+  isWorking(id: string): boolean {
+    return id === this.convId ? this.running : this.working.includes(id);
+  }
+
+  async renameConv(id: string, title: string): Promise<void> {
+    const name = title.trim();
+    if (!name || name === this.convs.find((c) => c.id === id)?.title) return;
+    try {
+      await this.ws.sendMessagePromise({
+        type: "llm_agent/conversations/rename",
+        conversation_id: id,
+        title: name,
+      });
+    } catch (err) {
+      this.push({ kind: "notice", text: errText(err), error: true });
+      return;
+    }
+    const named = (c: ConvSummary) => (c.id === id ? { ...c, title: name } : c);
+    this.convs = this.convs.map(named);
+    if (this.hits) this.hits = this.hits.map(named);
+    if (id === this.convId) this.chatTitle = name;
   }
 
   /** Drafts are kept per Home Assistant user, so people sharing a browser don't see
@@ -535,6 +645,8 @@ export class PanelStore {
   }
 
   newChat(): void {
+    this.returnQueued();
+    this.stickToBottom = true;
     this.showChanges = false;
     this.editAt = -1;
     this.clearAttachments();
@@ -542,6 +654,7 @@ export class PanelStore {
     this.convId = null;
     this.threadKey = `new-${++this.newChats}`;
     rememberConv(null);
+    void this.readWorking(); // the chat just left may still be at it
     this.chatTitle = "New chat";
     this.items = [];
     this.usage = EMPTY_USAGE;
@@ -555,6 +668,8 @@ export class PanelStore {
   }
 
   async open(id: string, retried = false): Promise<void> {
+    // left behind with the chat it was typed for, as its draft
+    if (id !== this.convId) this.returnQueued();
     this.showChanges = false;
     const gen = await this.detach();
     if (gen !== this.gen) return; // a newer open started while the old one ended
@@ -588,8 +703,17 @@ export class PanelStore {
     const info = await this.ws.sendMessagePromise<Info>({
       type: "llm_agent/info",
     });
-    if (gen !== this.gen || !info.running.includes(id)) return;
+    if (gen !== this.gen) return;
+    this.setWorking(info.running);
+    if (!info.running.includes(id)) {
+      // the reply ended while the connection was down
+      this.cutShort = !!conv.stopped;
+      this.afterReply();
+      return;
+    }
     this.running = true;
+    this.cutShort = false;
+    this.stepAt = 0;
     this.items = [...this.items, { kind: "assistant", text: "" }];
     let unsub: () => Promise<void>;
     try {
@@ -602,7 +726,10 @@ export class PanelStore {
     } catch {
       // it finished between reading the chat and attaching: read it again
       if (gen === this.gen && !retried) await this.open(id, true);
-      else if (gen === this.gen) this.running = false;
+      else if (gen === this.gen) {
+        this.running = false;
+        this.returnQueued();
+      }
       return;
     }
     this.keepOrDrop(gen, unsub);
@@ -637,7 +764,7 @@ export class PanelStore {
    * and calls send() below (onNew in runtime.tsx). */
   submit(overCap = false): void {
     const composer = this.runtime?.thread.composer;
-    if (!composer || this.running) return;
+    if (!composer) return;
     composer.setText(this.composed);
     composer.setRunConfig(overCap ? { custom: { overCap } } : {});
     composer.send();
@@ -647,19 +774,86 @@ export class PanelStore {
   /** Send a message from the composer. While an earlier message is being edited, the new
    * one replaces it and everything after it. */
   async send(msg: Outgoing): Promise<void> {
-    let text = msg.text.trim();
-    // the server needs some text; file names make a better chat title than a placeholder
-    if (!text && msg.files.length) text = `(${msg.files.map((f) => f.name).join(", ")})`;
-    if (!text && msg.photos.length) text = "(photo)";
+    const text = wordsOf(msg);
     if (!text || this.running) return;
     await this.post({ ...msg, text, page: this.pageToSend() }, this.editAt, true);
+  }
+
+  /** What the composer sends: straight out, or behind the reply that is still being
+   * written. The server takes one message at a time (it answers "busy" to a second). */
+  async take(msg: Outgoing): Promise<void> {
+    if (!this.running && !this.queued.length) return this.send(msg);
+    if (!wordsOf(msg)) return;
+    this.queued = [...this.queued, { id: `q${++this.queueIds}`, msg, page: this.pageToSend() }];
+    this.clearAttachments();
+    this.setText("");
+    this.focusComposer();
+  }
+
+  unqueue(id: string): void {
+    this.queued = this.queued.filter((q) => q.id !== id);
+  }
+
+  /** A reply ended: the next message goes, unless the reply was stopped or failed. Then
+   * the person decides, and what they typed is back in the box. */
+  private afterReply(): void {
+    if (!this.queued.length) return;
+    if (this.cutShort) this.returnQueued();
+    else void this.sendQueued();
+  }
+
+  /** The server says a reply is done a moment before it lets go of the chat (its last
+   * check runs after that), and refuses a message until then. */
+  private async sendQueued(): Promise<void> {
+    const gen = this.gen;
+    try {
+      for (let tries = 0; ; tries++) {
+        const { running } = await this.ws.sendMessagePromise<Info>({ type: "llm_agent/info" });
+        if (gen !== this.gen || this.running) return;
+        if (!this.convId || !running.includes(this.convId)) break;
+        if (tries >= 100) return this.returnQueued();
+        await sleep(300);
+        if (gen !== this.gen || this.running) return;
+      }
+    } catch {
+      if (gen === this.gen) this.returnQueued();
+      return;
+    }
+    const [next, ...rest] = this.queued;
+    if (!next) return;
+    this.queued = rest;
+    const sent = await this.post({ ...next.msg, text: wordsOf(next.msg), page: next.page }, -1, false);
+    if (sent) return;
+    // refused: nothing typed may be lost
+    this.queued = [next, ...this.queued];
+    this.returnQueued();
+  }
+
+  /** Put what is queued back in the box, before what is typed there now. */
+  private returnQueued(): void {
+    const back = this.queued;
+    if (!back.length) return;
+    this.queued = [];
+    const text = [...back.map((q) => q.msg.text), this.text].filter((s) => s.trim()).join("\n\n");
+    if (this.input) this.setText(text);
+    else {
+      this.text = text;
+      saveDraft(this.draftKey, this.convId, text);
+    }
+    const photos = back.flatMap((q) => q.msg.photos);
+    const files = back.flatMap((q) => q.msg.files);
+    const fitPhotos = photos.slice(0, Math.max(0, MAX_PHOTOS - photosIn(this.waiting).length));
+    const fitFiles = files.slice(0, Math.max(0, MAX_FILES - filesIn(this.waiting).length));
+    this.attach(fitPhotos, fitFiles);
+    if (fitPhotos.length < photos.length) this.photosNotKept();
+    if (fitFiles.length < files.length) this.push({ kind: "notice", text: t("files_not_kept") });
   }
 
   /** Run the last message again; its reply is replaced. */
   async retry(): Promise<void> {
     const at = this.lastUserIndex();
     const prev = this.items[at];
-    if (prev?.kind !== "user" || !prev.text || this.running) return;
+    if (prev?.kind !== "user" || !prev.text || this.running || this.queued.length) return;
     if ((prev.photos && !prev.images) || prev.files?.some((f) => !f.data)) {
       // its photos or files weren't kept: let the person attach them again rather
       // than silently replacing the answer with one that never saw them
@@ -682,8 +876,8 @@ export class PanelStore {
   /** `at` is the index of the sent message this one replaces, or -1. Replacing the last
    * message is one step with the send; replacing an earlier one first cuts the saved chat
    * there (llm_agent/conversations/truncate). `typed`: it came from the composer, which
-   * gets it back if the server refuses it. */
-  private async post(msg: Outgoing & { page: PageContext | undefined }, at: number, typed: boolean): Promise<void> {
+   * gets it back if the server refuses it. True when the server took it. */
+  private async post(msg: Outgoing & { page: PageContext | undefined }, at: number, typed: boolean): Promise<boolean> {
     const { text, photos, files, page } = msg;
     const draft = this.composed;
     const putBack = () => {
@@ -705,9 +899,9 @@ export class PanelStore {
       } catch (err) {
         putBack();
         this.push({ kind: "notice", text: errText(err), error: true });
-        return;
+        return false;
       }
-      if (gen !== this.gen) return;
+      if (gen !== this.gen) return true;
     }
     // to put back if the server refuses the message; a cut chat stays cut
     const before = {
@@ -735,8 +929,11 @@ export class PanelStore {
       { kind: "assistant", text: "" },
     ];
     this.running = true;
+    this.cutShort = false;
+    this.stepAt = Date.now();
     this.announce = "";
-    this.stickToBottom = true;
+    // a queued message goes out by itself, and must not pull someone down who is reading
+    if (typed || at >= 0) this.stickToBottom = true;
     try {
       const unsub = await this.ws.subscribeMessage<
         ChatEvent | { type: "conversation"; conversation_id: string; title: string }
@@ -773,15 +970,16 @@ export class PanelStore {
       );
       this.keepOrDrop(gen, unsub);
     } catch (err) {
-      if (gen !== this.gen) return; // the user has moved on; this chat isn't shown
+      if (gen !== this.gen) return true; // the user has moved on; this chat isn't shown
       this.running = false;
       this.items = before.items;
       this.editAt = before.editAt;
       putBack();
       this.push({ kind: "notice", text: errText(err), error: true });
-      return;
+      return false;
     }
-    await this.refreshList();
+    await this.refreshList().catch(() => undefined);
+    return true;
   }
 
   onEvent(e: ChatEvent): void {
@@ -800,6 +998,7 @@ export class PanelStore {
         return;
       }
       case "tool_start":
+        this.stepAt = Date.now();
         this.push({
           kind: "tool",
           id: e.call_id,
@@ -844,6 +1043,7 @@ export class PanelStore {
         });
         return;
       case "tool_result":
+        this.stepAt = Date.now();
         this.patchTool(e.call_id, {
           ...(e.review ? { review: e.review } : {}),
           ...(e.image?.startsWith("data:image/") ? { image: e.image } : {}),
@@ -860,9 +1060,11 @@ export class PanelStore {
         this.usage = e.usage;
         return;
       case "notice":
+        if (e.stop) this.cutShort = true;
         this.push({ kind: "notice", text: e.text, stop: e.stop, detail: e.detail });
         return;
       case "error":
+        this.cutShort = true;
         this.push({ kind: "notice", text: e.message, error: true });
         this.announce = t("announce_error");
         return;
@@ -879,6 +1081,7 @@ export class PanelStore {
           this.focusComposer();
         });
         void this.detach();
+        this.afterReply();
         void this.refreshList().then(() => {
           this.chatTitle =
             this.convs.find((c) => c.id === this.convId)?.title ??
@@ -934,6 +1137,7 @@ export class PanelStore {
       | Extract<Item, { kind: "tool" }>
       | undefined;
     const prior = card ? { status: card.status, approval: card.approval } : undefined;
+    this.stepAt = Date.now(); // the time it waited is not the tool's
     this.patchTool(id, { status: "running", approval: undefined });
     try {
       await this.ws.sendMessagePromise({
@@ -966,6 +1170,7 @@ export class PanelStore {
   }
 
   async stop(): Promise<void> {
+    this.cutShort = true;
     if (this.convId) {
       await this.ws.sendMessagePromise({
         type: "llm_agent/cancel",
@@ -1113,7 +1318,7 @@ export class PanelStore {
   /** The composer is hidden while Changes, Notes or Usage shows, so nothing may land in
    * it unseen. */
   get takesFiles(): boolean {
-    return !this.running && !this.showChanges;
+    return !this.showChanges;
   }
 
   /** Pictures go the photo way (re-encoded, metadata dropped); everything else is
@@ -1213,6 +1418,7 @@ export class PanelStore {
       !ev.isComposing &&
       !this.input?.value &&
       !this.running &&
+      !this.queued.length &&
       this.editAt < 0 &&
       this.convId
     ) {
@@ -1279,6 +1485,11 @@ export class PanelStore {
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) this.stickToBottom = true;
     else if (el.scrollTop < this.lastTop) this.stickToBottom = false;
     this.lastTop = el.scrollTop;
+  }
+
+  toNewest(): void {
+    this.stickToBottom = true;
+    if (this.scroller) this.scroller.scrollTop = this.scroller.scrollHeight;
   }
 
   pickProvider(id: string): void {

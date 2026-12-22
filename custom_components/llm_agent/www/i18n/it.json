@@ -301,5 +301,18 @@
   "turn_log_download": "Scarica registro dei turni",
   "turn_log_empty": "Il registro dei turni è vuoto.",
   "turn_log_off": "Il registro dei turni è disattivato nelle impostazioni dell'integrazione e non contiene nulla.",
-  "turn_log_saved": "Salvati {count} turni."
+  "turn_log_saved": "Salvati {count} turni.",
+  "steps": "{count} passaggi",
+  "steps_failed": "{count} non riusciti",
+  "thinking": "Sta pensando",
+  "seconds": "{count} s",
+  "to_newest": "Vai al più recente",
+  "queued": "Messaggi in coda",
+  "queue_waits": "Parte alla fine di questa risposta",
+  "queue_send": "Invia alla fine di questa risposta",
+  "queue_remove": "Rimuovi dalla coda",
+  "rename_chat": "Rinomina chat",
+  "chat_name": "Nome della chat",
+  "chat_working": "Ancora in corso",
+  "reconnecting": "Connessione persa. Riconnessione."
 }

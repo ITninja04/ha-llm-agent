@@ -301,5 +301,18 @@
   "turn_log_download": "Pobierz dziennik tur",
   "turn_log_empty": "Dziennik tur jest pusty.",
   "turn_log_off": "Dziennik tur jest wyłączony w ustawieniach integracji i nic nie zawiera.",
-  "turn_log_saved": "Zapisano tur: {count}."
+  "turn_log_saved": "Zapisano tur: {count}.",
+  "steps": "Kroki: {count}",
+  "steps_failed": "Nieudane: {count}",
+  "thinking": "Myśli",
+  "seconds": "{count} s",
+  "to_newest": "Do najnowszych",
+  "queued": "Wiadomości w kolejce",
+  "queue_waits": "Zostanie wysłana po tej odpowiedzi",
+  "queue_send": "Wyślij po tej odpowiedzi",
+  "queue_remove": "Usuń z kolejki",
+  "rename_chat": "Zmień nazwę czatu",
+  "chat_name": "Nazwa czatu",
+  "chat_working": "Nadal pracuje",
+  "reconnecting": "Utracono połączenie. Ponowne łączenie."
 }

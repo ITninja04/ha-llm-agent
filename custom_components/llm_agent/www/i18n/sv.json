@@ -301,5 +301,18 @@
   "turn_log_download": "Ladda ner turloggen",
   "turn_log_empty": "Turloggen är tom.",
   "turn_log_off": "Turloggen är avstängd i integrationens inställningar och innehåller inget.",
-  "turn_log_saved": "{count} turer sparade."
+  "turn_log_saved": "{count} turer sparade.",
+  "steps": "{count} steg",
+  "steps_failed": "{count} misslyckades",
+  "thinking": "Tänker",
+  "seconds": "{count} s",
+  "to_newest": "Till det senaste",
+  "queued": "Köade meddelanden",
+  "queue_waits": "Skickas när svaret är klart",
+  "queue_send": "Skicka när svaret är klart",
+  "queue_remove": "Ta bort från kön",
+  "rename_chat": "Byt namn på chatten",
+  "chat_name": "Chattens namn",
+  "chat_working": "Arbetar fortfarande",
+  "reconnecting": "Anslutningen bröts. Ansluter igen."
 }
