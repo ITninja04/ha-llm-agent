@@ -719,36 +719,14 @@ await page.setViewportSize({ width: 1280, height: 800 });
 // the socket can wait for an answer that never comes, and nothing learns it is gone.
 await page.evaluate(() => {
   const { connection } = document.querySelector("home-assistant").hass;
-  for (const name of ["sendMessagePromise", "subscribeMessage"]) {
-    const send = connection[name].bind(connection);
-    connection[name] = (...args) => {
-      const sent = send(...args);
-      const type = args.find((a) => a?.type)?.type;
-      sent.catch((e) => console.log(`LOST ${name} ${type} ${JSON.stringify(e)}`));
-      return sent;
-    };
-  }
   connection.suspendReconnectUntil(new Promise((back) => (window.reconnect = back)));
   connection.suspend();
 });
-page.on("console", (m) => /LOST/.test(m.text()) && console.log(m.text()));
 await panel.locator(".offline").waitFor({ timeout: 10000 });
 await page.screenshot({ path: `${shots}/llm-agent-13e-offline.png` });
 await page.evaluate(() => window.reconnect());
 await panel.locator(".offline").waitFor({ state: "detached", timeout: 30000 });
 await fill("");
-// TEMPORARY: what is rejected when the browser itself is offline
-const before = errors.length;
-for (let i = 0; i < 3; i++) {
-  await page.context().setOffline(true);
-  await page.evaluate(() => document.querySelector("home-assistant").hass.connection.socket?.close());
-  const seen = await panel.locator(".offline").waitFor({ timeout: 15000 }).then(() => true, () => false);
-  await page.waitForTimeout(3000);
-  await page.context().setOffline(false);
-  await panel.locator(".offline").waitFor({ state: "detached", timeout: 60000 });
-  await page.waitForTimeout(1500);
-  console.log(`TRACE outage ${i}: line shown ${seen}; ${errors.splice(before).filter((e) => !e.includes("ERR_INTERNET")).join(" | ")}`);
-}
 
 // 19. a sent message renders its Markdown (a code block stays a code block) and shows a
 // picked entity as a chip with its name, while the model still gets the exact id

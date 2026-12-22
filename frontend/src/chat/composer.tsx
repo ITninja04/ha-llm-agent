@@ -255,7 +255,7 @@ function Toolbar() {
           onChange={(e) => void store.onPick(e.currentTarget)}
         />
       </label>
-      <label className={cn(PILL, "mode-pill narrow:flex-none")} title={t("chat_mode_title")}>
+      <label className={cn(PILL, "mode-pill max-[600px]:flex-none")} title={t("chat_mode_title")}>
         <Icon icon={MODE_ICONS[mode] ?? "mdi:shield-check-outline"} />
         <NativeSelect
           className={cn(IN_PILL, "max-w-[130px] max-[600px]:w-[80px] max-[600px]:min-w-[80px]")}

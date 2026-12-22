@@ -1082,11 +1082,12 @@ export class PanelStore {
         });
         void this.detach();
         this.afterReply();
-        void this.refreshList().then(() => {
-          this.chatTitle =
-            this.convs.find((c) => c.id === this.convId)?.title ??
-            this.chatTitle;
-        });
+        void this.refreshList().then(
+          () => {
+            this.chatTitle = this.convs.find((c) => c.id === this.convId)?.title ?? this.chatTitle;
+          },
+          () => undefined, // the connection went just then; the list is read again later
+        );
         return;
     }
   }
