@@ -32,14 +32,13 @@ const browser = await chromium.launch(
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", async (m) => {
-  if (m.type() !== "error") return;
-  // an object logged as such reads "Object": say what is in it and who logged it
-  const at = errors.push(m.text()) - 1;
-  if (m.text() !== "Object") return;
-  const what = await m.args()[0]?.jsonValue().catch(() => "gone");
-  errors[at] = `Object ${JSON.stringify(what)} from ${m.location().url}`;
-});
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+// Home Assistant's connection rejects with plain objects, which arrive above as "Object".
+await page.addInitScript(() =>
+  addEventListener("unhandledrejection", (e) => {
+    if (!(e.reason instanceof Error)) console.error(`unhandled rejection: ${JSON.stringify(e.reason)}`);
+  }),
+);
 page.on("dialog", (d) => d.accept());
 await page.addInitScript((t) => localStorage.setItem("hassTokens", JSON.stringify(t)), tokens);
 
@@ -717,12 +716,26 @@ await page.setViewportSize({ width: 1280, height: 800 });
 
 // 18g. a lost connection says so, and stops saying so once it is back
 const before = errors.length;
+await page.evaluate(() => {
+  const { connection } = document.querySelector("home-assistant").hass;
+  for (const name of ["sendMessagePromise", "subscribeMessage"]) {
+    const send = connection[name].bind(connection);
+    connection[name] = (...args) => {
+      const sent = send(...args);
+      const { type } = args.find((a) => a?.type);
+      sent.catch((e) => console.log(`LOST ${name} ${type} ${JSON.stringify(e)}`));
+      return sent;
+    };
+  }
+});
+page.on("console", (m) => /LOST/.test(m.text()) && console.log(m.text()));
 await page.context().setOffline(true);
 await page.evaluate(() => document.querySelector("home-assistant").hass.connection.socket.close());
 await panel.locator(".offline").waitFor({ timeout: 10000 });
 await page.context().setOffline(false);
 await panel.locator(".offline").waitFor({ state: "detached", timeout: 60000 });
 await page.waitForTimeout(500);
+console.log(`during the outage: ${errors.slice(before).join("; ")}`);
 // the browser reports what this test cut off; anything else still fails at the end
 errors.push(...errors.splice(before).filter((e) => !e.includes("ERR_INTERNET_DISCONNECTED")));
 await fill("");

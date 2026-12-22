@@ -238,7 +238,7 @@ function Toolbar() {
   return (
     <div className="toolbar flex items-center gap-1.5">
       <label
-        className="attach icon relative inline-flex flex-none cursor-pointer rounded-[10px] p-[7px] text-muted-foreground narrow:p-[9px] focus-within:bg-accent focus-within:text-foreground focus-within:outline-2 focus-within:outline-primary hover:bg-accent hover:text-foreground"
+        className="attach icon relative inline-flex flex-none cursor-pointer rounded-[10px] p-[7px] text-muted-foreground narrow:p-2 focus-within:bg-accent focus-within:text-foreground focus-within:outline-2 focus-within:outline-primary hover:bg-accent hover:text-foreground"
         title={t("attach_title")}
         hidden={full}
       >
@@ -258,7 +258,7 @@ function Toolbar() {
       <label className={cn(PILL, "mode-pill narrow:flex-none")} title={t("chat_mode_title")}>
         <Icon icon={MODE_ICONS[mode] ?? "mdi:shield-check-outline"} />
         <NativeSelect
-          className={cn(IN_PILL, "max-w-[130px] max-[600px]:w-[88px] max-[600px]:min-w-[84px]")}
+          className={cn(IN_PILL, "max-w-[130px] max-[600px]:w-[80px] max-[600px]:min-w-[80px]")}
           aria-label={t("chat_mode")}
           value={mode}
           disabled={running}
@@ -271,7 +271,8 @@ function Toolbar() {
           ))}
         </NativeSelect>
       </label>
-      {!member && <ModelPicker />}
+      {/* on a phone Stop and Send together leave no room for it, and it is locked anyway */}
+      {!member && <ModelPicker className={cn(running && typed && "narrow:hidden")} />}
       <span className="spacer flex-1" />
       {running && (
         <ComposerPrimitive.Cancel className={cn(SEND, "stop bg-foreground text-background")} title={t("stop")} aria-label={t("stop")}>
@@ -291,9 +292,9 @@ function Toolbar() {
   );
 }
 
-const SEND = cn(buttonVariants(), "send size-[34px] narrow:size-10 flex-none rounded-full p-0 shadow-sm hover:brightness-110");
+const SEND = cn(buttonVariants(), "send size-[34px] narrow:size-9 flex-none rounded-full p-0 shadow-sm hover:brightness-110");
 
-function ModelPicker() {
+function ModelPicker({ className }: { className?: string }) {
   const store = usePanel();
   const running = useStore((s) => s.running);
   const providers = useStore((s) => s.info?.providers);
@@ -313,7 +314,7 @@ function ModelPicker() {
   const one = (providers?.length ?? 0) <= 1 && "max-[600px]:hidden";
   return (
     <>
-      <label className={cn(PILL, one && "single")} title={error || t("provider_and_model")}>
+      <label className={cn(PILL, one && "single", className)} title={error || t("provider_and_model")}>
         <Icon icon="mdi:creation-outline" />
         <NativeSelect
           className={cn(IN_PILL, "max-w-[140px] max-[600px]:max-w-[88px]", one)}
