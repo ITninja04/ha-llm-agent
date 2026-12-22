@@ -97,8 +97,12 @@ jobs:
         run: |
           size=$(gzip -9c custom_components/llm_agent/www/llm-agent-panel.js | wc -c)
           base=$(git show origin/main:custom_components/llm_agent/www/llm-agent-panel.js | gzip -9c | wc -c)
+          # The panel moved to the house stack, React with assistant-ui and Base UI, on
+          # 2026-12-21 (Ozzie): growth counts from its size then, or main's if larger.
+          moved=MOVED
+          if [ "$base" -lt "$moved" ]; then base=$moved; fi
           delta=$((size - base))
-          echo "panel: $size bytes gzipped, main: $base, growth: $delta (limit 8192)"
+          echo "panel: $size bytes gzipped, counted from: $base, growth: $delta (limit 8192)"
           test "$delta" -le 8192
       - name: Floating chat loader stays within its size budget (6 kB gzipped)
         run: |

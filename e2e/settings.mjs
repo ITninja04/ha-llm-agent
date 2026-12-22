@@ -26,7 +26,7 @@ export async function settingsSteps({ page, panel, browser, ha, tokens, shots, f
       for (const g of f.schema ?? [f]) out[g.name] = g.description?.suggested_value ?? g.default;
     return out;
   };
-  const sheet = panel.locator("llm-agent-settings");
+  const sheet = panel.locator("[data-view=settings]");
   const gear = () => panel.getByRole("button", { name: "Panel settings" });
   const theme = async (value) => {
     if (!(await panel.locator(".prefs").count())) await gear().click();
@@ -44,7 +44,7 @@ export async function settingsSteps({ page, panel, browser, ha, tokens, shots, f
   };
   const noSideScroll = async (what) => {
     const wide = await sheet.evaluate((el) => {
-      const body = el.shadowRoot.querySelector(".body");
+      const body = el.querySelector(".body");
       return body.scrollWidth - body.clientWidth;
     });
     if (wide > 1) fail(`${what} scrolls sideways by ${wide}px`);

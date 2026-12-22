@@ -1,0 +1,508 @@
+/* The panel's stylesheet: Tailwind plus the design tokens, adopted by the panel's shadow
+   root as one sheet (panel.tsx). Home Assistant's own CSS never reaches in here and this
+   never reaches out.
+
+   Two parts are plain CSS in the components layer instead of utilities, because no JSX
+   of ours writes their markup: Markdown (marked) and the message box (TinyMDE). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source("./");
+
+/* shadcn's token names, filled from Home Assistant's theme. "inline" so a utility reads
+   the variable where it is used: the values are set on :host, and Tailwind's own theme
+   variables would be resolved before that. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-softer: var(--softer);
+  --shadow-sm: var(--elev-sm);
+  --shadow-md: var(--elev-md);
+  --shadow-lg: var(--elev-lg);
+  --font-mono: var(--mono);
+  --animate-pop: pop 0.14s ease-out;
+  --animate-blink: blink 1.2s infinite;
+  --animate-spin: spin 0.8s linear infinite;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The phone layout, by the panel's own flag: the floating window is narrow on any screen. */
+@custom-variant narrow (.narrow &);
+@custom-variant compact (:host([data-compact]) &);
+@custom-variant night (:host([data-theme="dark"]) &);
+/* A pointer that cannot hover, so what waits for hover must simply show. */
+@custom-variant touch {
+  @media (hover: none) {
+    @slot;
+  }
+}
+
+@layer base {
+  /* "auto" follows the Home Assistant theme; the explicit light and dark themes use a
+     tuned palette of their own. */
+  :host {
+    box-sizing: border-box;
+    display: block;
+    height: 100vh;
+    height: 100dvh;
+    /* The panel keeps itself clear of the phone's status bar and home indicator. It is
+       registered with handle_safe_area (custom_components/llm_agent/__init__.py), because
+       otherwise HA pads its own container by those insets (ha-panel-custom.ts in HA
+       frontend 20261028.6, lines 182-183) around a host that is already 100dvh tall, and
+       the page grows by both insets and scrolls. height: 100% is no way out: that
+       container has no height of its own. Left and right follow HA, where the sidebar
+       already covers its side. */
+    padding: var(--safe-area-inset-top, 0px)
+      var(--safe-area-content-inset-right, var(--safe-area-inset-right, 0px))
+      var(--safe-area-inset-bottom, 0px)
+      var(--safe-area-content-inset-left, var(--safe-area-inset-left, 0px));
+    --background: var(--primary-background-color, #f6f7f9);
+    --card: var(--card-background-color, #ffffff);
+    --sidebar: var(--sidebar-background-color, var(--card));
+    --foreground: var(--primary-text-color, #1f2328);
+    --muted-foreground: var(--secondary-text-color, #656d76);
+    --border: var(--divider-color, rgba(127, 127, 127, 0.2));
+    --primary: var(--primary-color, #2563eb);
+    --primary-foreground: var(--text-primary-color, #ffffff);
+    --destructive: var(--error-color, #dc2626);
+    --success: var(--success-color, #16a34a);
+    --warning: var(--warning-color, #d97706);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --muted: color-mix(in srgb, var(--foreground) 5%, transparent);
+    --secondary: var(--muted);
+    --secondary-foreground: var(--foreground);
+    --softer: color-mix(in srgb, var(--foreground) 3%, transparent);
+    --accent: color-mix(in srgb, var(--foreground) 7%, transparent);
+    --primary-soft: color-mix(in srgb, var(--primary) 13%, var(--card));
+    --ring: color-mix(in srgb, var(--primary) 35%, transparent);
+    --elev-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --elev-md: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 16px rgba(15, 23, 42, 0.07);
+    --elev-lg: 0 2px 6px rgba(15, 23, 42, 0.08), 0 16px 40px rgba(15, 23, 42, 0.14);
+    --mono: var(--code-font-family, ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace);
+    background: var(--background);
+    color: var(--foreground);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    /* Preflight sets 1.5 here; the panel takes Home Assistant's, as its rows were sized for. */
+    line-height: inherit;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* inside the floating window, which sets the size and keeps clear of the safe areas */
+  :host([embedded]) {
+    height: 100%;
+    padding: 0;
+  }
+  :host([data-theme="light"]) {
+    --background: #f6f7f9;
+    --card: #ffffff;
+    --sidebar: #fbfbfc;
+    --foreground: #1f2328;
+    --muted-foreground: #667080;
+    --border: rgba(15, 23, 42, 0.09);
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    color-scheme: light;
+  }
+  :host([data-theme="dark"]) {
+    --background: #0e1013;
+    --card: #171a1f;
+    --sidebar: #121418;
+    --foreground: #e7e9ec;
+    --muted-foreground: #949ba5;
+    --border: rgba(255, 255, 255, 0.08);
+    --primary: #5b8cff;
+    --primary-foreground: #ffffff;
+    --primary-soft: color-mix(in srgb, var(--primary) 22%, var(--card));
+    --elev-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --elev-md: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 20px rgba(0, 0, 0, 0.35);
+    --elev-lg: 0 2px 8px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+  }
+  /* Home Assistant's own elements inside the panel (its menu button, the cards of a
+     dashboard preview) read HA's names, so an explicit theme sets those as well. */
+  :host([data-theme="light"]),
+  :host([data-theme="dark"]) {
+    --primary-background-color: var(--background);
+    --primary-text-color: var(--foreground);
+    --secondary-text-color: var(--muted-foreground);
+    --card-background-color: var(--card);
+    --divider-color: var(--border);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+  }
+  small {
+    font-size: smaller;
+  }
+  ::placeholder {
+    color: revert;
+    opacity: revert;
+  }
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 0.8;
+  }
+  pre {
+    margin: 8px 0;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--muted);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    white-space: pre;
+  }
+}
+
+@layer components {
+  /* The text size setting. The settings popover is drawn outside the layout, so it is
+     scaled by the same rule. */
+  :host([data-size="small"]) .scaled {
+    zoom: 0.9;
+  }
+  :host([data-size="large"]) .scaled {
+    zoom: 1.15;
+  }
+
+  /* Markdown: replies, sent messages and the settings' help texts */
+  .md :first-child {
+    margin-top: 0;
+  }
+  .md :last-child {
+    margin-bottom: 0;
+  }
+  .md p {
+    margin: 0.6em 0;
+  }
+  .md :is(p, li, td, blockquote):first-child {
+    margin-top: 0;
+  }
+  .md :is(p, li, td, blockquote):last-child {
+    margin-bottom: 0;
+  }
+  .md h1,
+  .md h2,
+  .md h3 {
+    margin: 1em 0 0.4em;
+    font-size: 1.05em;
+    font-weight: 600;
+  }
+  .md h4,
+  .md h5,
+  .md h6 {
+    margin: 1.33em 0;
+    font-weight: bold;
+  }
+  .md ul,
+  .md ol {
+    margin: 1em 0;
+    padding-left: 1.4em;
+    list-style: disc;
+  }
+  .md ol {
+    list-style: decimal;
+  }
+  .md :is(ul, ol) :is(ul, ol) {
+    margin: 0;
+  }
+  .md :is(ul, ol) ul {
+    list-style: circle;
+  }
+  .md li {
+    margin: 0.2em 0;
+  }
+  .md hr {
+    margin: 0.5em 0;
+    border: 1px inset;
+  }
+  .md code {
+    border-radius: 5px;
+    padding: 0.1em 0.35em;
+    background: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.88em;
+  }
+  .md pre {
+    position: relative;
+  }
+  .md pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+  /* put into each code block by hand (store.ts), since the block's markup is a string */
+  .md pre .copy {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px 10px;
+    background: var(--card);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .md pre .copy:hover {
+    background: var(--accent);
+  }
+  .md pre:hover .copy,
+  .md pre .copy:focus-visible {
+    opacity: 1;
+  }
+  .md pre .copy:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  @media (hover: none) {
+    .md pre .copy {
+      opacity: 1;
+    }
+  }
+  .md table {
+    font-size: 0.94em;
+  }
+  .md td,
+  .md th {
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+  }
+  .md th {
+    background: var(--softer);
+    font-weight: 600;
+  }
+  .md a {
+    color: var(--primary);
+  }
+  .md a:hover {
+    text-decoration: underline;
+  }
+  .md blockquote {
+    margin: 8px 0;
+    border-left: 3px solid var(--border);
+    padding-left: 12px;
+    color: var(--muted-foreground);
+  }
+  /* A picked device, area or entity in a sent message: its name, with the id on hover. */
+  .md .chip {
+    display: inline-block;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0 8px;
+    background: var(--card);
+    font-size: 0.92em;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .md-help :is(a, strong) {
+    color: var(--foreground);
+  }
+  .md-help p {
+    margin: 4px 0;
+  }
+
+  /* The message box. The textarea is what shows if the Markdown editor cannot start;
+     composer.ts puts the editor's .box beside it and hides it.
+     The box is as tall as its text, up to half the visible viewport: dvh shrinks when a
+     phone keyboard opens, so the box never pushes the chat off screen. */
+  .composer textarea {
+    display: block;
+    width: 100%;
+    min-height: calc(3em + 10px);
+    max-height: 50vh;
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    resize: none;
+    outline: none;
+    padding: 6px 2px 4px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  /* The editor keeps the textarea's type, padding and cap so swapping one for the other
+     moves nothing. Its classes are TinyMDE's; none of TinyMDE's own stylesheet is loaded,
+     because its fixed colours (black on white, red list markers) ignore the themes.
+     Two lines tall when empty (asked for on 2026-11-15). The extra bottom padding keeps
+     the last line, often the empty line inside a new code block, off the toolbar's edge. */
+  .composer .box {
+    min-height: calc(3em + 16px);
+    max-height: 50vh;
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    cursor: text;
+    outline: none;
+    padding: 6px 2px 10px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .box.TinyMDE_empty {
+    position: relative;
+  }
+  .box.TinyMDE_empty::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    pointer-events: none;
+    color: var(--muted-foreground);
+  }
+  .box .TMMark,
+  .box .TMInfoString {
+    color: var(--muted-foreground);
+  }
+  .box .TMH1,
+  .box .TMSetextH1 {
+    font-size: 1.35em;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .box .TMH2,
+  .box .TMSetextH2 {
+    font-size: 1.2em;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .box :is(.TMH3, .TMH4, .TMH5, .TMH6) {
+    font-size: 1.05em;
+    font-weight: 600;
+  }
+  /* A list item hangs its wrapped lines under its text, past the marker, as a rendered
+     list does; the marker itself is accented so the line reads as a bullet. */
+  .box .TMUL,
+  .box .TMOL {
+    padding-left: 1.1em;
+    text-indent: -1.1em;
+  }
+  .box .TMMark_TMUL,
+  .box .TMMark_TMOL {
+    color: var(--primary);
+    font-weight: 700;
+  }
+  .box .TMStrong {
+    font-weight: 650;
+  }
+  .box .TMEm {
+    font-style: italic;
+  }
+  .box .TMStrikethrough {
+    text-decoration: line-through;
+  }
+  .box .TMMark_TMCode,
+  .box .TMCode {
+    font-family: var(--mono);
+    font-size: 0.88em;
+  }
+  .box .TMCode {
+    border-radius: 5px;
+    padding: 0.1em 0.2em;
+    background: var(--muted);
+  }
+  /* A fenced block: every line of it, fences included, shares one shaded panel. */
+  .box
+    :is(
+      .TMCodeFenceBacktickOpen,
+      .TMCodeFenceTildeOpen,
+      .TMFencedCodeBacktick,
+      .TMFencedCodeTilde,
+      .TMCodeFenceBacktickClose,
+      .TMCodeFenceTildeClose,
+      .TMIndentedCode
+    ) {
+    padding: 0 10px;
+    background: var(--muted);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .box :is(.TMCodeFenceBacktickOpen, .TMCodeFenceTildeOpen) {
+    border-radius: 10px 10px 0 0;
+    padding-top: 4px;
+  }
+  .box :is(.TMCodeFenceBacktickClose, .TMCodeFenceTildeClose) {
+    border-radius: 0 0 10px 10px;
+    padding-bottom: 4px;
+  }
+  .box .TMBlockquote {
+    border-left: 3px solid var(--border);
+    padding-left: 10px;
+    color: var(--muted-foreground);
+  }
+  .box .TMLink,
+  .box .TMAutolink {
+    color: var(--primary);
+  }
+  /* A picked device, area or entity, drawn like the name chip in a sent message. Inline
+     with padding rather than inline-block, so the caret still moves through it letter by
+     letter and a long name wraps. */
+  .box .TMMention {
+    border-radius: 999px;
+    padding: 0.05em 0.45em;
+    background: var(--primary-soft);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* The Changes list. Every row uses the same column template and is equally wide, so the
+     columns line up without the rows sharing a grid. Widths are shares (fr) over a
+     minimum, so the change column grows with the pane instead of getting only what fixed
+     columns leave. */
+  .changes-row {
+    display: grid;
+    grid-template-columns: 11.5rem minmax(5rem, 1fr) minmax(4rem, 0.6fr) minmax(8rem, 2fr) minmax(9rem, 1.4fr);
+    grid-template-areas: "t c u w o";
+    align-items: start;
+    gap: 4px 16px;
+  }
+  .changes-row > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  /* the minimums above add up to about 720px with padding; narrower panes (phones) put
+     when, chat and person on one line and the change and outcome below */
+  @container (max-width: 720px) {
+    .changes-row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: "t c u" "w w w" "o o o";
+    }
+  }
+}
