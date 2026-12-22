@@ -61,6 +61,12 @@ export interface Outgoing {
   overCap?: boolean;
 }
 
+/** A model for one retry. */
+export interface OneModel {
+  providerId: string;
+  model: string;
+}
+
 /** A message typed while a reply is still being written, waiting for its turn. */
 export interface Queued {
   id: string;
@@ -851,12 +857,31 @@ export class PanelStore {
     if (fitFiles.length < files.length) this.push({ kind: "notice", text: t("files_not_kept") });
   }
 
-  /** Run the last message again; its reply is replaced. */
-  async retry(): Promise<void> {
+  /** Where Retry is offered: the last text of the last reply, or the message itself when
+   * it got no text back. -1 while nothing can be retried. */
+  retryAt(): number {
+    if (!this.convId || this.running || this.queued.length) return -1;
+    const sent = this.lastUserIndex();
+    for (let i = this.items.length - 1; i > sent; i--) {
+      const item = this.items[i]!;
+      if (item.kind === "assistant" && item.text) return i;
+    }
+    return sent;
+  }
+
+  /** Whether the last message can go again as it was, with its photos and files. */
+  canResend(): boolean {
+    const sent = this.items[this.lastUserIndex()];
+    return sent?.kind === "user" && !(sent.photos && !sent.images) && !sent.files?.some((f) => !f.data);
+  }
+
+  /** Run the last message again; its reply is replaced. `use`: a model for this once, which
+   * leaves the chat's own as it is. */
+  async retry(use?: OneModel): Promise<void> {
     const at = this.lastUserIndex();
     const prev = this.items[at];
     if (prev?.kind !== "user" || !prev.text || this.running || this.queued.length) return;
-    if ((prev.photos && !prev.images) || prev.files?.some((f) => !f.data)) {
+    if (!this.canResend()) {
       // its photos or files weren't kept: let the person attach them again rather
       // than silently replacing the answer with one that never saw them
       this.edit(at);
@@ -872,6 +897,7 @@ export class PanelStore {
       },
       at,
       false,
+      use,
     );
   }
 
@@ -879,7 +905,12 @@ export class PanelStore {
    * message is one step with the send; replacing an earlier one first cuts the saved chat
    * there (llm_agent/conversations/truncate). `typed`: it came from the composer, which
    * gets it back if the server refuses it. True when the server took it. */
-  private async post(msg: Outgoing & { page: PageContext | undefined }, at: number, typed: boolean): Promise<boolean> {
+  private async post(
+    msg: Outgoing & { page: PageContext | undefined },
+    at: number,
+    typed: boolean,
+    use?: OneModel,
+  ): Promise<boolean> {
     const { text, photos, files, page } = msg;
     const draft = this.composed;
     const putBack = () => {
@@ -957,8 +988,9 @@ export class PanelStore {
           type: "llm_agent/chat",
           text,
           conversation_id: this.convId,
-          provider_id: this.providerId || undefined,
-          model: this.model || undefined,
+          provider_id: use?.providerId ?? (this.providerId || undefined),
+          model: use?.model ?? (this.model || undefined),
+          once: use ? true : undefined,
           mode: this.mode || undefined,
           rewind: rewind || undefined,
           over_cap: msg.overCap || undefined,
@@ -1061,6 +1093,7 @@ export class PanelStore {
           summary: e.summary,
           preview: e.preview,
           snapshotId: e.snapshot_id,
+          changed: e.changed,
           approval: undefined,
           ...(e.question ? { question: e.question } : {}),
         });
@@ -1220,8 +1253,7 @@ export class PanelStore {
 
   // ---- input ---------------------------------------------------------------
 
-  async loadModels(): Promise<void> {
-    const id = this.providerId;
+  async loadModels(id = this.providerId): Promise<void> {
     if (!id || id in this.fetched || this.loadingModels.has(id)) return;
     this.loadingModels.add(id);
     try {
@@ -1275,9 +1307,9 @@ export class PanelStore {
 
   /** The provider's models matching what is typed, suggestions first. Every word typed
    * must appear in the id or the name, so "gpt mini" finds gpt-5.4-mini. */
-  matchingModels(): ModelSuggestion[] {
-    const words = this.modelQuery.toLowerCase().split(/\s+/).filter(Boolean);
-    const all = this.fetched[this.providerId] ?? this.provider?.models ?? [];
+  matchingModels(query = this.modelQuery, id = this.providerId): ModelSuggestion[] {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const all = this.fetched[id] ?? this.info?.providers.find((p) => p.id === id)?.models ?? [];
     const hits = all.filter((m) => {
       const hay = `${m.id} ${m.label}`.toLowerCase();
       return words.every((w) => hay.includes(w));

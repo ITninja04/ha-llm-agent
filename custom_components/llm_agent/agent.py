@@ -571,8 +571,12 @@ class ChatRun:
         user_id: str | None,
         unattended: bool = False,
         member: bool = False,
+        once: tuple[str, str] | None = None,
     ) -> None:
         self.agent = agent
+        # Provider id and model for this turn only (a retry with another model). The chat's
+        # own stay as they are.
+        self.once = once
         # run by the llm_agent.ask action: nobody is watching to approve anything
         self.unattended = unattended
         # a household member (not an admin): limited tools, and no approval skipping
@@ -709,8 +713,9 @@ class ChatRun:
         conv = self.conv
         agent = self.agent
         options = agent.options
-        pconf = agent.provider_config(conv.get("provider_id"))
-        model = conv.get("model") or pconf.default_model
+        provider_id, model = self.once or (conv.get("provider_id"), conv.get("model"))
+        pconf = agent.provider_config(provider_id)
+        model = model or pconf.default_model
         provider = make_provider(async_get_clientsession(self.hass), pconf)
         offered = agent.member_tools if self.member else agent.tools
         if self.member:
@@ -1360,6 +1365,8 @@ class ChatRun:
                     "type": "tool_result",
                     "call_id": call.id,
                     "ok": not is_error,
+                    # only a call that was not a read keeps its decision when it ran
+                    "changed": not is_error and meta.get("decision") is not None,
                     "summary": meta.get("summary") or "",
                     "snapshot_id": meta.get("snapshot_id"),
                     "review": meta.get("review"),

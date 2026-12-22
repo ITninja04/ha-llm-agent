@@ -15,21 +15,27 @@ export function PopoverContent({
   anchor,
   sideOffset,
   alignOffset,
+  side = "bottom",
+  align = "end",
+  fit,
   ...props
 }: ComponentProps<typeof Base.Popup> &
-  Pick<ComponentProps<typeof Base.Positioner>, "anchor" | "sideOffset" | "alignOffset">) {
+  Pick<ComponentProps<typeof Base.Positioner>, "anchor" | "sideOffset" | "alignOffset" | "side" | "align"> & {
+    /** Move it to where there is room, for a popup that opens somewhere in the chat. */
+    fit?: boolean;
+  }) {
   const container = useContext(PortalContainer);
   const popup = useRef<HTMLDivElement>(null);
   return (
     <Base.Portal container={container}>
       <Base.Positioner
         anchor={anchor}
-        side="bottom"
-        align="end"
+        side={side}
+        align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
-        // stay under the header even in a short floating window; it scrolls with nothing
-        collisionAvoidance={{ side: "none", align: "none" }}
+        // the settings stay under the header even in a short floating window
+        collisionAvoidance={fit ? { side: "flip", align: "shift" } : { side: "none", align: "none" }}
       >
         <Base.Popup
           ref={popup}

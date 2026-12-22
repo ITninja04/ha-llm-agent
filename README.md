@@ -159,9 +159,11 @@ In the panel:
   on, unavailable devices, energy this week, and requests you saved yourself under **Your
   prompts**. Picking one fills the box, so you can change it before you send. Each person
   has their own.
+- **Retry** under a reply runs your last message again, with this chat's model or with
+  another one for that retry only. It says so when the reply already changed something in
+  your home, because a retry does not undo that.
 - Your messages render Markdown like replies do: a code block stays a code block.
-- You can **Edit** any message you sent or **Retry** the last one, and **Copy** a reply or
-  any code block.
+- You can **Edit** any message you sent, and **Copy** a reply or any code block.
 - Conversations are saved and searchable, and you can **Export** one as Markdown.
 - If a reply stops early (cut off, tool limit, you pressed Stop), it says why and offers
   **Continue**.

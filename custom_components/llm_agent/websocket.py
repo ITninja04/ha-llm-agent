@@ -712,6 +712,8 @@ def _file(value: Any) -> dict[str, str]:
         vol.Required("text"): vol.All(str, vol.Length(min=1, max=100000), vol.Match(r"[\s\S]*\S")),
         vol.Optional("provider_id"): str,
         vol.Optional("model"): str,
+        # Use that provider and model for this turn only, and leave the chat's as they are.
+        vol.Optional("once", default=False): bool,
         # The chat's approval mode from the composer's picker; kept on the chat.
         vol.Optional("mode"): vol.In(CHAT_MODES),
         # Replace the last user message (edit and resend, or retry with the same text).
@@ -743,7 +745,7 @@ async def ws_chat(
     member = not user.is_admin
     if member:
         # Members use the household's default provider and model; they can't pick one.
-        msg = {k: v for k, v in msg.items() if k not in ("provider_id", "model")}
+        msg = {k: v for k, v in msg.items() if k not in ("provider_id", "model", "once")}
         # One reply at a time per member: the daily limit is checked before each model
         # call, so parallel chats could each start under it and together go past it.
         if any(r.member and r.user_id == user.id for r in agent.runs.values()):
@@ -765,6 +767,7 @@ async def ws_chat(
     except ToolError as err:
         connection.send_error(msg["id"], "no_provider", str(err))
         return
+    once = (pconf.id, msg.get("model") or "") if msg.get("once") else None
     page = None
     if msg.get("page"):
         try:
@@ -804,11 +807,12 @@ async def ws_chat(
         if msg.get("mode"):
             set_chat_mode(conv, msg["mode"])
     elif conv["id"] not in agent.runs:
-        if conv["provider_id"] != pconf.id:
-            conv["provider_id"] = pconf.id
-            conv["model"] = pconf.default_model
-        if msg.get("model"):
-            conv["model"] = msg["model"]
+        if not once:
+            if conv["provider_id"] != pconf.id:
+                conv["provider_id"] = pconf.id
+                conv["model"] = pconf.default_model
+            if msg.get("model"):
+                conv["model"] = msg["model"]
         if msg.get("mode"):
             set_chat_mode(conv, msg["mode"])
     if conv["id"] in agent.runs:
@@ -820,7 +824,7 @@ async def ws_chat(
         return
 
     note = conv.pop("rewind_note", "") + (rewind_last_turn(conv) if msg["rewind"] else "")
-    run = ChatRun(agent, conv, user.id, member=member)
+    run = ChatRun(agent, conv, user.id, member=member, once=once)
     agent.runs[conv["id"]] = run
     run.listeners.add(_listen(connection, msg["id"], run))
 

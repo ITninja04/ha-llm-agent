@@ -190,6 +190,7 @@ await panel.locator("input.model").press("Escape");
 // 6. retry replaces the last turn instead of adding another one
 await page.setViewportSize({ width: 1280, height: 800 });
 await panel.getByRole("button", { name: "Retry" }).click();
+await panel.getByRole("button", { name: "This chat's model" }).click();
 await panel.getByRole("button", { name: "Deny" }).waitFor({ timeout: 15000 });
 if ((await panel.locator(".msg.user", { hasText: "write file please" }).count()) !== 1)
   fail("retry duplicated the user message");
@@ -394,6 +395,9 @@ await panel.getByRole("button", { name: "New chat" }).first().click();
 await panel.locator(".conv", { hasText: "what is in this photo" }).click();
 await panel.getByText("1 photo (not kept)").waitFor({ timeout: 15000 });
 await panel.getByRole("button", { name: "Retry" }).click();
+// a model picked here would be forgotten while the photo is attached again
+if (await panel.locator(".retry").getByLabel("Model").count()) fail("another model is offered for a photo that was not kept");
+await panel.getByRole("button", { name: "This chat's model" }).click();
 await panel.getByText("Attach them again").waitFor({ timeout: 10000 });
 if (!(await panel.getByText("I can see 1 photo.").count())) fail("retry without the photo replaced the answer");
 await panel.locator(".editing button", { hasText: "Cancel" }).click();
@@ -592,7 +596,7 @@ await page.evaluate(() => {
     value: { writeText: async (text) => void window.copied.push(text) },
   });
 });
-await panel.locator(".msg-actions.acts button").last().click();
+await panel.locator(".msg-actions.acts").last().getByRole("button", { name: "Copy" }).click();
 const copied = await page.evaluate(() => window.copied);
 if (copied[0] !== "Hello from the stub model.") fail(`reply copy gave ${JSON.stringify(copied)}`);
 // Stop sits where Send was while a reply runs, and Esc stops it

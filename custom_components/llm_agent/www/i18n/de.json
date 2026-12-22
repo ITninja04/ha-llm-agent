@@ -332,5 +332,8 @@
   "prompts_hint": "Anfragen, die du oft brauchst. Tippe / am Anfang einer Nachricht, um eine auszuwählen. Nur du siehst sie.",
   "prompt_name": "Name im Menü",
   "prompt_text": "Die Anfrage",
-  "prompts_none": "Du hast noch keine eigenen Prompts."
+  "prompts_none": "Du hast noch keine eigenen Prompts.",
+  "retry_same": "Modell dieses Chats",
+  "retry_other": "Ein anderes Modell, nur für diesen Versuch",
+  "retry_changed": "Diese Antwort hat in deinem Zuhause schon etwas geändert. Ein neuer Versuch macht das nicht rückgängig."
 }

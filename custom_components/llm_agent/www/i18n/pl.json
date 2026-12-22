@@ -332,5 +332,8 @@
   "prompts_hint": "Prośby, których często używasz. Wpisz / na początku wiadomości, aby wybrać. Widzisz je tylko ty.",
   "prompt_name": "Nazwa w menu",
   "prompt_text": "Prośba",
-  "prompts_none": "Nie masz jeszcze własnych promptów."
+  "prompts_none": "Nie masz jeszcze własnych promptów.",
+  "retry_same": "Model tego czatu",
+  "retry_other": "Inny model, tylko dla tej próby",
+  "retry_changed": "Ta odpowiedź już coś zmieniła w twoim domu. Ponowienie tego nie cofa."
 }

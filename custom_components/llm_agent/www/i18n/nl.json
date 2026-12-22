@@ -332,5 +332,8 @@
   "prompts_hint": "Verzoeken die je vaak gebruikt. Typ / aan het begin van een bericht om er een te kiezen. Alleen jij ziet ze.",
   "prompt_name": "Naam in het menu",
   "prompt_text": "Het verzoek",
-  "prompts_none": "Je hebt nog geen eigen prompts."
+  "prompts_none": "Je hebt nog geen eigen prompts.",
+  "retry_same": "Het model van deze chat",
+  "retry_other": "Een ander model, alleen voor deze poging",
+  "retry_changed": "Dit antwoord heeft al iets in je huis veranderd. Opnieuw proberen maakt dat niet ongedaan."
 }
