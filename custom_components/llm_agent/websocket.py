@@ -398,10 +398,13 @@ async def _own(
     return conv if viewer.sees(conv) else None
 
 
-def _notes(msg: dict[str, Any]) -> list[dict[str, str]]:
-    """The Manager notes on a stored message, as the panel draws them: only the line and
-    the detail, the same two fields the live notice carries."""
-    return [{"text": r["text"], "detail": r["detail"]} for r in msg["manager"]]
+def _notes(msg: dict[str, Any]) -> list[dict[str, Any]]:
+    """The Manager notes on a stored message, as the panel draws them: the line, the
+    detail and whether it may be folded away, as in the live notice."""
+    return [
+        {"text": r["text"], "detail": r["detail"], "quiet": not r.get("steer")}
+        for r in msg["manager"]
+    ]
 
 
 def _public(conv: dict[str, Any]) -> dict[str, Any]:

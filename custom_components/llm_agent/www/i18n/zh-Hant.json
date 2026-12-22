@@ -313,6 +313,5 @@
   "queue_remove": "從佇列中移除",
   "rename_chat": "重新命名對話",
   "chat_name": "對話名稱",
-  "chat_working": "仍在執行",
-  "reconnecting": "連線已中斷，正在重新連線。"
+  "chat_working": "仍在執行"
 }

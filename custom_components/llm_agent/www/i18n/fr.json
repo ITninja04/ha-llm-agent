@@ -313,6 +313,5 @@
   "queue_remove": "Retirer de la file d'attente",
   "rename_chat": "Renommer la discussion",
   "chat_name": "Nom de la discussion",
-  "chat_working": "Toujours en cours",
-  "reconnecting": "Connexion perdue. Reconnexion."
+  "chat_working": "Toujours en cours"
 }

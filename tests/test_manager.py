@@ -300,15 +300,31 @@ async def test_a_stuck_answer_steers_the_next_request_only(hass: HomeAssistant) 
     assert stored["manager"][0]["steer"] == STEER
     note = next(e for e in events if e["type"] == "notice" and "detail" in e)
     assert note["text"] == "Manager after 2 tool calls: stuck, steered"
+    assert note["quiet"] is False
     # its cost is in the usage record, the daily spend and the chat's total
     rows = [r for d in agent.store.usage.days.values() for r in d.values()]
     manager = [r for r in rows if r["kind"] == "manager"]
     assert manager and manager[0]["cost"] == 0.00003 and manager[0]["provider_id"] == "p2"
-    assert _public(conv)["messages"][-2]["manager"][0]["text"] == note["text"]
+    assert _public(conv)["messages"][-2]["manager"][0] == {
+        k: note[k] for k in ("text", "detail", "quiet")
+    }
     # and the turn log has the decision
     assert agent.last_record["decisions"] == [
         "Manager after 2 tool calls: stuck, steered (stuck 0.85, every)"
     ]
+
+
+async def test_a_note_that_all_is_well_is_marked_as_one_nobody_has_to_read(
+    hass: HomeAssistant,
+) -> None:
+    # The panel folds quiet notes into the run of tool calls. Unmarked, one note every few
+    # calls cut a run of 47 calls into about ten rows.
+    provider = ScriptedProvider([tool("c1", "light.a"), tool("c2", "light.b"), text("Done.")])
+    _, conv, events, _ = await _run(hass, provider, [answer(0.1)], manager=True, manager_every=2)
+    note = next(e for e in events if e["type"] == "notice")
+    assert note["text"] == "Manager after 2 tool calls: not stuck"
+    assert note["quiet"] is True
+    assert _public(conv)["messages"][-2]["manager"][0]["quiet"] is True
 
 
 async def test_the_turn_records_cost_matches_the_chats_with_a_check_in_it(

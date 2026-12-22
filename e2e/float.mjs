@@ -5,6 +5,7 @@
 // Usage: node float.mjs <ha-url> <tokens-json-file> [screenshot-dir]
 import { readFileSync } from "node:fs";
 import { chromium, webkit } from "playwright";
+import { pageErrors } from "./errors.mjs";
 import { composer } from "./composer.mjs";
 
 const [ha, tokenFile, shots = "/tmp"] = process.argv.slice(2);
@@ -22,9 +23,8 @@ const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
 );
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-const errors = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+const errors = pageErrors();
+await errors.watch(page);
 await page.addInitScript((t) => localStorage.setItem("hassTokens", JSON.stringify(t)), tokens);
 
 const float = page.locator("llm-agent-float");
@@ -382,7 +382,7 @@ await page.setViewportSize({ width: 1280, height: 800 });
 // 10. the open window in WebKit (Safari and the iPhone app)
 const wk = await webkit.launch();
 const wkPage = await wk.newPage({ viewport: { width: 1280, height: 800 } });
-wkPage.on("pageerror", (e) => errors.push(`webkit: ${e}`));
+await errors.watch(wkPage, "webkit: ");
 await wkPage.addInitScript((t) => {
   localStorage.setItem("hassTokens", JSON.stringify(t));
   localStorage.setItem("llm-agent-float", JSON.stringify({ state: "open", w: 420, h: 620 }));
@@ -424,6 +424,7 @@ await page.waitForTimeout(3000);
 if (await float.count()) fail("a new page still loaded the floating chat with the option off");
 await page.screenshot({ path: `${shots}/llm-agent-float-9-off.png` });
 
-if (errors.length) fail(`page errors: ${errors.join("; ")}`);
+const wrong = await errors.all();
+if (wrong.length) fail(`page errors:\n${wrong.join("\n")}`);
 await browser.close();
 console.log("E2E FLOAT PASS");

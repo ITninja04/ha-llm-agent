@@ -9,7 +9,7 @@ import { t } from "../i18n";
 import { cn } from "../lib/utils";
 import type { Item, ReviewVerdict } from "../types";
 import { DashboardPreview } from "../views/preview";
-import { argsLine, DIFF_ARGS, NOTE_ARM_MS, REVIEW_WORDS, toolIcon, toolLabel } from "./format";
+import { argsLine, DIFF_ARGS, isMcp, NOTE_ARM_MS, REVIEW_WORDS, toolIcon, toolLabel } from "./format";
 import { usePanel, useStore } from "./hooks";
 import { Elapsed } from "./parts";
 
@@ -95,6 +95,9 @@ export function ToolCard({ item, onAnswer }: { item: Tool; onAnswer: Answer }) {
             className="flex-none text-muted-foreground transition-transform duration-150 group-open/card:rotate-180"
           />
         </summary>
+        {isMcp(item.name) && (
+          <div className={cn("full-name font-mono text-[12px] wrap-anywhere text-muted-foreground", INSIDE)}>{item.name}</div>
+        )}
         {item.review && (
           <div className={cn(INSIDE, "flex items-start gap-2 rounded-lg bg-muted px-2.5 py-2 text-[13px] text-foreground")}>
             <Icon

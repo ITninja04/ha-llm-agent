@@ -29,12 +29,16 @@ export interface Group {
 
 const ROLE = { user: "user", notice: "system", assistant: "assistant", tool: "assistant" } as const;
 
+/** A notice about the assistant's own work belongs to its reply, among the steps. */
+export const roleOf = (item: Item): Group["role"] =>
+  item.kind === "notice" && item.quiet !== undefined ? "assistant" : ROLE[item.kind];
+
 /** Group the items, giving back last time's group wherever nothing in it changed: the
  * runtime converts a message again only when its object is a new one. */
 export function groupItems(items: Item[], last: Group[]): Group[] {
   const groups: Group[] = [];
   items.forEach((item, i) => {
-    const role = ROLE[item.kind];
+    const role = roleOf(item);
     const open = groups[groups.length - 1];
     if (role === "assistant" && open?.role === role) open.items.push(item);
     else groups.push({ role, items: [item], start: i, after: items[i - 1]?.kind });
@@ -55,6 +59,10 @@ export function groupItems(items: Item[], last: Group[]): Group[] {
 /** The runtime drops empty text parts, so an empty reply (one that has not started) has
  * no part, and the parts after it move up by one. */
 export const isBlank = (item: Item): boolean => item.kind === "assistant" && !item.text.trim();
+
+/** Whether the runtime has a part for the item (toPart). The panel draws the others itself. */
+export const hasPart = (item: Item): boolean =>
+  item.kind === "tool" || (item.kind === "assistant" && !isBlank(item));
 
 type Part = Exclude<ThreadMessageLike["content"], string>[number];
 

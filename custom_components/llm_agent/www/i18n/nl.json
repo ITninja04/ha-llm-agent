@@ -313,6 +313,5 @@
   "queue_remove": "Uit de wachtrij halen",
   "rename_chat": "Chat hernoemen",
   "chat_name": "Naam van de chat",
-  "chat_working": "Nog bezig",
-  "reconnecting": "Verbinding verbroken. Opnieuw verbinden."
+  "chat_working": "Nog bezig"
 }

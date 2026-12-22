@@ -702,8 +702,12 @@ The full plan is in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 - **0.14.0 (released):** several tool calls in a row fold into one line that opens, with
   approvals and the answer outside it. A message typed during a reply waits and goes out
   when the reply ends; Stop gives it back. Chats can be renamed and show a dot while they
-  work. A long step shows its seconds, a button leads back to the newest message, and a
-  lost connection says so. Bigger buttons on a phone.
+  work. A long step shows its seconds, and a button leads back to the newest message.
+  Bigger buttons on a phone.
+- **0.14.1 (released):** a Manager note that says all is well no longer splits a folded run
+  of steps: it is inside the run, in its place. A note where the Manager stepped in stays
+  outside. A tool of an MCP server shows without the server's id. The chat leaves a lost
+  connection to Home Assistant's own message.
 - **1.0:** a default HACS store listing, translations and accessibility, and a docs site.
 - **Backlog:** more languages (panel, replies, right-to-left), accessibility (keyboard,
   screen readers, contrast, reduced motion, voice), and web research extras.

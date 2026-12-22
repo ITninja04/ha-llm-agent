@@ -3,6 +3,9 @@
 Standard library only. Replies depend on the last user message:
   "switch on"  -> call_service input_boolean.turn_on, then a confirmation
   "many steps" -> call_service three times, one after the other, then a confirmation
+  "managed run" -> the calls of MANAGED one by one, with a word in between, then a
+                   confirmation. The Manager's checks are answered at /systemone: stuck at
+                   call STUCK_AT, fine at every other one.
   "slow reply" -> a text reply that takes about five seconds
   "write file" -> write_file (risky, needs approval), then a confirmation
   "long story" -> a reply cut off at the length limit
@@ -28,6 +31,11 @@ import time
 SWITCH = "input_boolean.e2e_switch"
 # The first line of the page block (custom_components/llm_agent/page.py HEADING).
 PAGE_HEADING = "The page the user is looking at (from their browser, read-only):"
+MCP = "mcp_01MA8RBE7F4M6YFJX70F7SFJRH_context7_"
+# No such server is set up, so the MCP calls are also the failed ones. None means the switch.
+MANAGED = [None, None, "read-code", "read-code", None, None, None, "find-docs", None, None]
+SAID_BEFORE = 8  # the call that comes with a piece of text
+STUCK_AT = 6
 # Call ids stay unique across a turn: the dashboard step calls save_dashboard twice.
 _ids = count()
 
@@ -102,6 +110,33 @@ def switch_on() -> list[dict]:
     )
 
 
+def managed(done: int) -> list[dict]:
+    if done == len(MANAGED):
+        return text("The managed run is done.")
+    name = MANAGED[done]
+    call = tool_call(MCP + name, {"query": f"e2e {done}"}) if name else switch_on()
+    if done != SAID_BEFORE:
+        return call
+    said = text("Halfway there.")
+    del said[-1]["choices"][0]["finish_reason"]  # the reply goes on with its call
+    return said + call
+
+
+def decision(state: dict) -> dict:
+    calls = state["tool_calls_so_far"] + len(state.get("pending_calls", []))
+    stuck = 0.9 if calls == STUCK_AT else 0.1
+    return {
+        "model": "e2e/decider",
+        "answers": {
+            "status": {
+                "choice": "stuck" if stuck > 0.5 else "working",
+                "probabilities": {"working": round(1 - stuck, 1), "stuck": stuck},
+            }
+        },
+        "usage": {"cost": 0.0001, "input_tokens": 100},
+    }
+
+
 def page_reply(user: str) -> list[dict]:
     # the line after the heading is the page's facts as JSON
     facts = json.loads(user.split(PAGE_HEADING + "\n\n", 1)[1].split("\n\n", 1)[0])
@@ -123,6 +158,9 @@ def reply(messages: list[dict]) -> list[dict]:
         return text("I read the attached file.")
     if isinstance(user, str) and PAGE_HEADING in user and last["role"] == "user":
         return page_reply(user)
+    if "managed run" in user:
+        back = next(i for i, m in enumerate(reversed(messages)) if m["role"] == "user")
+        return managed(sum(m["role"] == "tool" for m in messages[len(messages) - back :]))
     if last["role"] == "tool":
         if "new dashboard" in user and "Not run: read the reference page" in str(last["content"]):
             return tool_call("read_reference", {"page": "dashboards"})
@@ -172,6 +210,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))
+        if self.path.endswith("/systemone"):
+            self._json(decision(body["state"]))
+            return
         if not self.path.endswith("/chat/completions"):
             self.send_error(404)
             return
