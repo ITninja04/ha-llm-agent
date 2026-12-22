@@ -255,10 +255,10 @@ function Toolbar() {
           onChange={(e) => void store.onPick(e.currentTarget)}
         />
       </label>
-      <label className={cn(PILL, "mode-pill")} title={t("chat_mode_title")}>
+      <label className={cn(PILL, "mode-pill narrow:flex-none")} title={t("chat_mode_title")}>
         <Icon icon={MODE_ICONS[mode] ?? "mdi:shield-check-outline"} />
         <NativeSelect
-          className={cn(IN_PILL, "max-w-[130px] max-[600px]:max-w-[110px] max-[600px]:min-w-[84px]")}
+          className={cn(IN_PILL, "max-w-[130px] max-[600px]:w-[88px] max-[600px]:min-w-[84px]")}
           aria-label={t("chat_mode")}
           value={mode}
           disabled={running}

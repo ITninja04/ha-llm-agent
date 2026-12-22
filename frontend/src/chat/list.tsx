@@ -152,7 +152,10 @@ function Row() {
       <button
         type="button"
         hidden={naming}
-        className={action("ren")}
+        // out of the row until it is wanted, so the name keeps the room
+        className={action(
+          cn("ren hidden group-focus-within/conv:inline-flex group-hover/conv:inline-flex", active && "touch:inline-flex"),
+        )}
         title={t("rename_chat")}
         aria-label={t("rename_chat")}
         onClick={() => setNaming(true)}

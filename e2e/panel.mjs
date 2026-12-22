@@ -32,7 +32,14 @@ const browser = await chromium.launch(
 page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", async (m) => {
+  if (m.type() !== "error") return;
+  // an object logged as such reads "Object": say what is in it and who logged it
+  const at = errors.push(m.text()) - 1;
+  if (m.text() !== "Object") return;
+  const what = await m.args()[0]?.jsonValue().catch(() => "gone");
+  errors[at] = `Object ${JSON.stringify(what)} from ${m.location().url}`;
+});
 page.on("dialog", (d) => d.accept());
 await page.addInitScript((t) => localStorage.setItem("hassTokens", JSON.stringify(t)), tokens);
 
@@ -670,6 +677,9 @@ await fill("slow reply two");
 await box.press("Enter");
 await panel.locator("button.send.stop").waitFor();
 await fill("not after a stop");
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: `${shots}/llm-agent-13d-running-phone.png` });
+await page.setViewportSize({ width: 1280, height: 800 });
 await box.press("Enter");
 await waiting.waitFor();
 await box.press("Escape");
@@ -706,11 +716,15 @@ if (gap > 2) fail(`Back to newest stopped ${gap}px short`);
 await page.setViewportSize({ width: 1280, height: 800 });
 
 // 18g. a lost connection says so, and stops saying so once it is back
+const before = errors.length;
 await page.context().setOffline(true);
 await page.evaluate(() => document.querySelector("home-assistant").hass.connection.socket.close());
 await panel.locator(".offline").waitFor({ timeout: 10000 });
 await page.context().setOffline(false);
 await panel.locator(".offline").waitFor({ state: "detached", timeout: 60000 });
+await page.waitForTimeout(500);
+// the browser reports what this test cut off; anything else still fails at the end
+errors.push(...errors.splice(before).filter((e) => !e.includes("ERR_INTERNET_DISCONNECTED")));
 await fill("");
 
 // 19. a sent message renders its Markdown (a code block stays a code block) and shows a
