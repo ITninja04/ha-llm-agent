@@ -82,6 +82,9 @@ node float.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "${SHOTS:-$WORK}"
 # A long run of tool calls with the Manager watching. Last, because it adds a provider.
 node runs.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "http://stub:$STUB_PORT/v1" "${SHOTS:-$WORK}" \
   || { docker logs "$NAME" 2>&1 | grep -i "llm_agent\|error" | tail -40; exit 1; }
+# The "/" menu and the person's own requests in it.
+node shortcuts.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "${SHOTS:-$WORK}" \
+  || { docker logs "$NAME" 2>&1 | grep -i "llm_agent\|error" | tail -40; exit 1; }
 if docker logs "$NAME" 2>&1 | grep -q "Error.*llm_agent\|Traceback.*llm_agent"; then
   docker logs "$NAME" 2>&1 | grep -B2 -A20 "llm_agent" | tail -60
   echo "FAIL: errors from llm_agent in the HA log"; exit 1

@@ -319,5 +319,18 @@
   "your_answer": "Your answer:",
   "other_answer": "Or type another answer",
   "send_answer": "Send answer",
-  "no_answer": "No answer in time"
+  "no_answer": "No answer in time",
+  "slash_batteries": "Low batteries",
+  "slash_open": "What is open",
+  "slash_on": "What is on",
+  "slash_unavailable": "Unavailable devices",
+  "slash_energy": "Energy this week",
+  "slash_open_ask": "Which doors, windows and covers are open?",
+  "slash_unavailable_ask": "Which devices are unavailable, and since when?",
+  "slash_menu": "Shortcuts",
+  "prompts": "Your prompts",
+  "prompts_hint": "Requests you use often. Type / at the start of a message to pick one. Only you see them.",
+  "prompt_name": "Name in the menu",
+  "prompt_text": "The request",
+  "prompts_none": "You have no prompts of your own yet."
 }

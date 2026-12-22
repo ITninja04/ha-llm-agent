@@ -43,7 +43,7 @@ async def _audited(hass: HomeAssistant, agent: Agent, conv: dict[str, Any]) -> l
     path = agent.snapshots.root / "audit.jsonl"
     text = await hass.async_add_executor_job(path.read_text, "utf-8")
     rows = [json.loads(line) for line in text.splitlines()]
-    return [r for r in rows if r["conversation"] == conv["id"]]
+    return [r for r in rows if r.get("conversation") == conv["id"]]
 
 
 async def test_the_model_gets_the_note_after_a_successful_call(hass: HomeAssistant) -> None:

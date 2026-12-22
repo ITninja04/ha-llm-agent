@@ -8,6 +8,7 @@ import { type Key, t } from "../i18n";
 import { cn } from "../lib/utils";
 import { Changes } from "../views/changes";
 import { Notes } from "../views/notes";
+import { Prompts } from "../views/prompts";
 import { Settings } from "../views/settings";
 import { Usage } from "../views/usage";
 import { Composer } from "./composer";
@@ -91,6 +92,7 @@ function Layout() {
       <main className="flex min-w-0 flex-1 flex-col" {...drop}>
         <Header />
         {view === "notes" && <Notes />}
+        {view === "prompts" && <Prompts />}
         {view === "usage" && <Usage />}
         {view === "changes" && <Changes />}
         {/* a view takes the chat's place; the chat keeps its state underneath */}

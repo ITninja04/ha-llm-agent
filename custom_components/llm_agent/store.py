@@ -28,6 +28,7 @@ from .const import (
     NOTE_MAX,
     NOTES_COUNT_MAX,
     NOTES_MAX,
+    PROMPTS_MAX,
 )
 from .turnlog import TurnLog
 
@@ -81,6 +82,7 @@ class ConversationStore:
         self.home = HomeNotes(hass, self._delay_save)
         self.usage = UsageLog(hass, self._delay_save)
         self.turns = TurnLog(hass, self._delay_save)
+        self.prompts = SavedPrompts(hass, self._delay_save)
         self.cache_size = CACHE_SIZE
         self.max_chats = MAX_CONVERSATIONS
 
@@ -96,6 +98,7 @@ class ConversationStore:
             self._save_index()
         await self.usage.async_load()
         await self.turns.async_load()
+        await self.prompts.async_load()
 
     def user_default(self, user_id: str) -> dict[str, str] | None:
         return self._prefs.get(user_id)
@@ -450,6 +453,54 @@ class UsageLog:
 class Refused(ValueError):
     """A note or knowledge change that breaks a limit. The message is shown to a person or
     the model as it is, so it says what to do instead."""
+
+
+class SavedPrompts:
+    """Requests each person saved for the panel's "/" menu, kept apart per user id. Only
+    their owner ever reads them, and the model sees one only as a message they sent."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        delay_save: Callable[[str, Store[dict[str, Any]], Callable[[], Any]], None],
+    ) -> None:
+        self._delay_save = delay_save
+        self._store: Store[dict[str, Any]] = Store(hass, VERSION, f"{DOMAIN}.prompts")
+        self._users: dict[str, list[dict[str, str]]] = {}
+
+    async def async_load(self) -> None:
+        self._users = (await self._store.async_load() or {}).get("users", {})
+
+    def list(self, user_id: str) -> list[dict[str, str]]:
+        return self._users.get(user_id, [])
+
+    def save(self, user_id: str, prompt_id: str | None, name: str, text: str) -> None:
+        """Add a prompt (no id) or change one. Raises Refused with the reason."""
+        name, text = _one_line(name), text.strip()
+        if not name or not text:
+            raise Refused("A prompt needs a name and a text")
+        mine = [dict(p) for p in self.list(user_id)]
+        if any(p["name"].casefold() == name.casefold() and p["id"] != prompt_id for p in mine):
+            raise Refused(f"You already have a prompt named {name}")
+        if prompt_id is None:
+            if len(mine) >= PROMPTS_MAX:
+                raise Refused(f"You can keep {PROMPTS_MAX} prompts; delete one first")
+            mine.append({"id": secrets.token_hex(4), "name": name, "text": text})
+        else:
+            found = next((p for p in mine if p["id"] == prompt_id), None)
+            if found is None:
+                raise Refused("That prompt was deleted")
+            found.update(name=name, text=text)
+        self._put(user_id, mine)
+
+    def remove(self, user_id: str, prompt_id: str) -> None:
+        self._put(user_id, [p for p in self.list(user_id) if p["id"] != prompt_id])
+
+    def _put(self, user_id: str, prompts: list[dict[str, str]]) -> None:
+        self._users[user_id] = prompts
+        if not prompts:
+            del self._users[user_id]
+        self._delay_save("prompts", self._store, lambda: {"users": self._users})
 
 
 def _one_line(text: Any) -> str:

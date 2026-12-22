@@ -19,9 +19,10 @@ import { MAX_FILES, MAX_PHOTOS } from "./files";
 import { CHAT_MODES, chatModeName, fmtTokens, MEMBER_MODES, MODE_ICONS, MODEL_ROWS, modelPrice } from "./format";
 import { usePanel, useStore } from "./hooks";
 import { FileChip, removeButton } from "./parts";
+import { SlashMenu } from "./slash";
 
 /** A list that opens over the box: names for an @, or models. */
-const LIST =
+export const LIST =
   "absolute right-2 bottom-[calc(100%+6px)] left-2 z-5 overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover p-1.5 shadow-lg";
 const PILL =
   "model-pill inline-flex h-8 max-w-full min-w-0 flex-[0_1_auto] items-center gap-0.5 overflow-hidden rounded-full bg-muted pr-1 pl-2 text-[12.5px] text-muted-foreground hover:bg-accent";
@@ -56,6 +57,7 @@ export function Composer() {
       >
         <textarea rows={1} placeholder={placeholder} ref={store.mountBox} />
         <Mentions />
+        <SlashMenu />
         <Attached />
         <Toolbar />
       </ComposerPrimitive.Root>

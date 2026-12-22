@@ -319,5 +319,18 @@
   "your_answer": "La tua risposta:",
   "other_answer": "Oppure scrivi un'altra risposta",
   "send_answer": "Invia risposta",
-  "no_answer": "Nessuna risposta in tempo"
+  "no_answer": "Nessuna risposta in tempo",
+  "slash_batteries": "Batterie scariche",
+  "slash_open": "Cosa è aperto",
+  "slash_on": "Cosa è acceso",
+  "slash_unavailable": "Dispositivi non disponibili",
+  "slash_energy": "Energia questa settimana",
+  "slash_open_ask": "Quali porte, finestre e tapparelle sono aperte?",
+  "slash_unavailable_ask": "Quali dispositivi non sono disponibili, e da quando?",
+  "slash_menu": "Scorciatoie",
+  "prompts": "I tuoi prompt",
+  "prompts_hint": "Richieste che usi spesso. Scrivi / all'inizio di un messaggio per sceglierne una. Le vedi solo tu.",
+  "prompt_name": "Nome nel menu",
+  "prompt_text": "La richiesta",
+  "prompts_none": "Non hai ancora prompt tuoi."
 }

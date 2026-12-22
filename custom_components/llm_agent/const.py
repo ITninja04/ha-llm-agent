@@ -198,6 +198,9 @@ def setting(options: dict, key: str) -> Any:
     return int(num) if isinstance(DEFAULT_OPTIONS[key], int) else num
 
 
+PROMPTS_MAX = 50  # saved prompts per person, for the "/" menu
+PROMPT_NAME_MAX = 60
+PROMPT_TEXT_MAX = 4000
 APPROVAL_TIMEOUT = 600  # seconds
 MAX_TOOL_RESULT_CHARS = 16000
 OLD_TOOL_RESULT_CHARS = 1500  # tool results from earlier turns are shortened to this
