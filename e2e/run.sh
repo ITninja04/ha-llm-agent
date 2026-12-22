@@ -85,7 +85,7 @@ node runs.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "http://stub:$STUB
 # The "/" menu and the person's own requests in it.
 node shortcuts.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "${SHOTS:-$WORK}" \
   || { docker logs "$NAME" 2>&1 | grep -i "llm_agent\|error" | tail -40; exit 1; }
-# What is offered under a reply: Retry with a choice of model.
+# What stands under a reply: Retry with a choice of model, and the pages it read.
 node replies.mjs "http://127.0.0.1:$HA_PORT" "$WORK/tokens.json" "${SHOTS:-$WORK}" \
   || { docker logs "$NAME" 2>&1 | grep -i "llm_agent\|error" | tail -40; exit 1; }
 if docker logs "$NAME" 2>&1 | grep -q "Error.*llm_agent\|Traceback.*llm_agent"; then

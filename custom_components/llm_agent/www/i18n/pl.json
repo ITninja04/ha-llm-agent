@@ -335,5 +335,7 @@
   "prompts_none": "Nie masz jeszcze własnych promptów.",
   "retry_same": "Model tego czatu",
   "retry_other": "Inny model, tylko dla tej próby",
-  "retry_changed": "Ta odpowiedź już coś zmieniła w twoim domu. Ponowienie tego nie cofa."
+  "retry_changed": "Ta odpowiedź już coś zmieniła w twoim domu. Ponowienie tego nie cofa.",
+  "pages_read": "Przeczytane strony",
+  "pages_more": "Jeszcze {count}"
 }

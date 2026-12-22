@@ -335,5 +335,7 @@
   "prompts_none": "Du hast noch keine eigenen Prompts.",
   "retry_same": "Modell dieses Chats",
   "retry_other": "Ein anderes Modell, nur für diesen Versuch",
-  "retry_changed": "Diese Antwort hat in deinem Zuhause schon etwas geändert. Ein neuer Versuch macht das nicht rückgängig."
+  "retry_changed": "Diese Antwort hat in deinem Zuhause schon etwas geändert. Ein neuer Versuch macht das nicht rückgängig.",
+  "pages_read": "Gelesene Seiten",
+  "pages_more": "{count} weitere"
 }

@@ -124,6 +124,22 @@ def managed(done: int) -> list[dict]:
     return said + call
 
 
+# What a page calls itself is its own choice: markup, another site's name, or nothing.
+PAGES = [
+    "Lamp manual &lt;b&gt;x&lt;/b&gt;",
+    "",
+    "https://www.home-assistant.io/",
+    *("Page " + n for n in "456"),
+]
+
+
+def web_run(done: int) -> list[dict]:
+    if done > len(PAGES):
+        return text("I read the pages.")
+    # the first page twice: it is one link
+    return tool_call("web_fetch", {"url": f"http://stub:{PORT}/page/{done % len(PAGES)}"})
+
+
 def question_run(results: list[str]) -> list[dict]:
     if len(results) == 1:
         choices = [{"label": "Desk"}, {"label": "Shelf", "description": "the one by the window"}]
@@ -187,6 +203,9 @@ def reply(messages: list[dict], model: str = "") -> list[dict]:
             back = next(i for i, m in enumerate(reversed(messages)) if m["role"] == "user")
             done = sum(m["role"] == "tool" for m in messages[-back:])
             return switch_on() if done < 3 else text("All three steps are done.")
+        if "read pages" in user:
+            back = next(i for i, m in enumerate(reversed(messages)) if m["role"] == "user")
+            return web_run(sum(m["role"] == "tool" for m in messages[-back:]))
         if "write file" in user:
             return text("I wrote **e2e_note.txt** for you.")
         if "remember" in user:
@@ -194,6 +213,8 @@ def reply(messages: list[dict], model: str = "") -> list[dict]:
         return text("Done, the test switch is on.")
     if "switch on" in user or "many steps" in user:
         return switch_on()
+    if "read pages" in user:
+        return web_run(0)
     if "which model" in user:
         return text(f"I am {model}.")
     if "slow reply" in user:
@@ -215,6 +236,9 @@ def reply(messages: list[dict], model: str = "") -> list[dict]:
     return text("Hello from the stub model.")
 
 
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 18089
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args) -> None:  # quiet
         pass
@@ -222,6 +246,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.endswith("/models"):
             self._json({"data": [{"id": "stub-model", "object": "model"}]})
+        elif self.path.startswith("/page/"):
+            title = PAGES[int(self.path.rsplit("/", 1)[1])]
+            raw = f"<html><head><title>{title}</title></head><body><p>Text.</p></body></html>".encode()
+            self.send_response(200)
+            self.send_header("content-type", "text/html; charset=utf-8")
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
         else:
             self.send_error(404)
 
@@ -262,6 +294,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 18089
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    ThreadingHTTPServer((host, PORT), Handler).serve_forever()

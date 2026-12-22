@@ -1,5 +1,6 @@
 // Browser test of what is offered under a reply: Retry, with this chat's model or another one
-// for that retry only, and a warning when the reply changed something.
+// for that retry only, a warning when the reply changed something, and links to the pages it
+// read.
 // Usage: node replies.mjs <ha-url> <tokens-json-file> [screenshot-dir]
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -16,6 +17,28 @@ const fail = async (msg) => {
 };
 process.on("unhandledRejection", (err) => fail(String(err)));
 process.on("uncaughtException", (err) => fail(String(err)));
+
+async function api(method, path, body) {
+  const r = await fetch(`${ha}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${tokens.access_token}`, "content-type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+/** Go through the integration's options: the menu's choice, then one form after another. */
+async function options(choice, ...forms) {
+  const entry = (await api("GET", "/api/config/config_entries/entry")).find((e) => e.domain === "llm_agent");
+  const path = "/api/config/config_entries/options/flow";
+  let flow = await api("POST", path, { handler: entry.entry_id });
+  for (const form of [{ next_step_id: choice }, ...forms]) flow = await api("POST", `${path}/${flow.flow_id}`, form);
+  if (flow.type !== "create_entry") throw new Error(`options ${choice}: ${JSON.stringify(flow)}`);
+}
+
+// The pages to read are on the stub, which has a private address.
+await options("settings", { web: { web_allow_lan: true } });
 
 const browser = await chromium.launch(
   process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
@@ -106,6 +129,34 @@ if (wide) await fail("the menu does not fit on a phone");
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${shots}/llm-agent-17b-retry-changed-phone.png` });
 await page.keyboard.press("Escape");
+
+// the pages it read are links under the answer, each once, with the site always named
+await page.setViewportSize({ width: 1280, height: 800 });
+await panel.getByRole("button", { name: "New chat" }).first().click();
+await say("read pages", "I read the pages.");
+const links = panel.locator(".sources a");
+const more = panel.locator(".sources").getByRole("button", { name: "2 more" });
+const checkLinks = async () => {
+  await more.waitFor({ timeout: 15000 });
+  if ((await links.count()) !== 4) await fail(`${await links.count()} links before opening the rest`);
+  const got = await links.evaluateAll((all) =>
+    all.slice(0, 3).map((a) => ({ path: new URL(a.href).pathname, host: a.lastChild.textContent, text: a.textContent, rel: a.rel, target: a.target, inside: a.querySelectorAll("b").length })),
+  );
+  for (const [i, a] of got.entries())
+    if (a.path !== `/page/${i}` || !a.host.startsWith("stub:") || a.rel !== "noopener noreferrer" || a.target !== "_blank" || a.inside)
+      await fail(`link ${i} is wrong: ${JSON.stringify(a)}`);
+  if (!got[0].text.includes("Lamp manual <b>x</b>")) await fail(`the title is not shown as it is: ${got[0].text}`);
+};
+await checkLinks();
+await page.screenshot({ path: `${shots}/llm-agent-18-pages-read.png` });
+await page.reload();
+await box.waitFor({ timeout: 60000 });
+await checkLinks();
+await more.click();
+if ((await links.count()) !== 6) await fail(`${await links.count()} links for six pages, one of them read twice`);
+await page.setViewportSize({ width: 390, height: 844 });
+if (await links.evaluateAll((all) => all.some((a) => a.getBoundingClientRect().right > innerWidth))) await fail("a link is wider than the phone");
+await page.screenshot({ path: `${shots}/llm-agent-18b-pages-read-phone.png` });
 
 const wrong = await errors.all();
 if (wrong.length) await fail(`page errors:\n${wrong.join("\n")}`);

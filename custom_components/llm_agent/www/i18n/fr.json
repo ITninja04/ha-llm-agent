@@ -335,5 +335,7 @@
   "prompts_none": "Vous n'avez pas encore de prompts.",
   "retry_same": "Le modèle de ce chat",
   "retry_other": "Un autre modèle, pour cet essai seulement",
-  "retry_changed": "Cette réponse a déjà changé quelque chose chez vous. Réessayer ne l'annule pas."
+  "retry_changed": "Cette réponse a déjà changé quelque chose chez vous. Réessayer ne l'annule pas.",
+  "pages_read": "Pages lues",
+  "pages_more": "{count} de plus"
 }

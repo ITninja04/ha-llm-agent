@@ -56,6 +56,8 @@ UNTRUSTED_NOTE = (
 TEXT_TYPES = ("text/", "application/json", "application/xml", "application/xhtml+xml")
 _CACHE: OrderedDict[str, tuple[str, str, str]] = OrderedDict()  # url -> (final url, title, text)
 CACHE_SIZE = 8
+# No real title is this long, and the page decides what is in it.
+TITLE_MAX = 1000
 
 
 class BlockedAddress(ToolError):
@@ -392,7 +394,9 @@ class WebFetch(Tool):
             if over <= 0:
                 break
             part = part[: max(0, len(part) - over - 16)]
-        return ToolOutput(out, summary=f"Read {title or final}"[:120])
+        # Whole, unlike in the text above: a link cut short is a link to somewhere else.
+        source = {"title": " ".join(title.split())[:TITLE_MAX], "url": final}
+        return ToolOutput(out, summary=f"Read {title or final}"[:120], sources=[source])
 
 
 async def _json_capped(resp: aiohttp.ClientResponse) -> Any:

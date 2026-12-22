@@ -1096,6 +1096,7 @@ export class PanelStore {
           changed: e.changed,
           approval: undefined,
           ...(e.question ? { question: e.question } : {}),
+          ...(e.sources ? { sources: e.sources } : {}),
         });
         // the model writes its next text after the tools
         this.push({ kind: "assistant", text: "" });

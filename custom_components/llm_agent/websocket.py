@@ -505,6 +505,7 @@ def _public(conv: dict[str, Any]) -> dict[str, Any]:
                     "review": m.get("review"),
                     "preview": m["content"][:1500],
                     **({"question": m["question"]} if m.get("question") else {}),
+                    **({"sources": m["sources"]} if m.get("sources") else {}),
                     **({"manager": _notes(m)} if m.get("manager") else {}),
                 }
             )

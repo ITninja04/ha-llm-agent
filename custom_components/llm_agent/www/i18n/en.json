@@ -335,5 +335,7 @@
   "prompts_none": "You have no prompts of your own yet.",
   "retry_same": "This chat's model",
   "retry_other": "Another model, for this retry only",
-  "retry_changed": "This reply already changed something in your home. A retry does not undo it."
+  "retry_changed": "This reply already changed something in your home. A retry does not undo it.",
+  "pages_read": "Pages read",
+  "pages_more": "{count} more"
 }

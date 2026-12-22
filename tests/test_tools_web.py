@@ -370,3 +370,28 @@ async def test_free_search_all_sources_down(hass: HomeAssistant, aioclient_mock)
     aioclient_mock.get("https://en.wikipedia.org/w/api.php", status=500)
     with pytest.raises(ToolError, match="Search failed"):
         await WebSearch().run(_ctx(hass), {"query": "zigbee"})
+
+
+async def test_the_panel_gets_the_whole_title_and_address(hass: HomeAssistant) -> None:
+    """The model's copy is cut and the panel sees only the start of a result, so the link
+    under the answer is sent on its own. A cut address would open another page."""
+    from custom_components.llm_agent.websocket import _public
+
+    from .test_agent import ScriptedProvider, _run, reply_text, reply_tool
+
+    url = "https://example.com/" + "a" * 900
+    title = "Lamp\n  manual " + "b" * 400
+    provider = ScriptedProvider(
+        [
+            reply_tool("w", "web_fetch", {"url": "https://example.com/"}),
+            reply_tool("x", "web_fetch", {"url": "https://example.com/gone"}),
+            reply_text("ok"),
+        ]
+    )
+    pages = [(url, title, "text"), ToolError("HTTP 404")]
+    with patch("custom_components.llm_agent.tools.web.fetch", side_effect=pages):
+        conv, events = await _run(hass, provider, "read")
+    want = [{"title": "Lamp manual " + "b" * 400, "url": url}]
+    assert [e["sources"] for e in events if e["type"] == "tool_result"] == [want, None]
+    stored = [m.get("sources") for m in _public(conv)["messages"] if m["role"] == "tool"]
+    assert stored == [want, None]
