@@ -313,5 +313,11 @@
   "queue_remove": "Rimuovi dalla coda",
   "rename_chat": "Rinomina chat",
   "chat_name": "Nome della chat",
-  "chat_working": "Ancora in corso"
+  "chat_working": "Ancora in corso",
+  "tool_ask_user": "domanda per te",
+  "announce_question": "L'assistente chiede: {question}",
+  "your_answer": "La tua risposta:",
+  "other_answer": "Oppure scrivi un'altra risposta",
+  "send_answer": "Invia risposta",
+  "no_answer": "Nessuna risposta in tempo"
 }

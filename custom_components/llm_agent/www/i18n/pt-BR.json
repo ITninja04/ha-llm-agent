@@ -313,5 +313,11 @@
   "queue_remove": "Remover da fila",
   "rename_chat": "Renomear chat",
   "chat_name": "Nome do chat",
-  "chat_working": "Ainda trabalhando"
+  "chat_working": "Ainda trabalhando",
+  "tool_ask_user": "pergunta para você",
+  "announce_question": "O assistente pergunta: {question}",
+  "your_answer": "Sua resposta:",
+  "other_answer": "Ou digite outra resposta",
+  "send_answer": "Enviar resposta",
+  "no_answer": "Sem resposta a tempo"
 }

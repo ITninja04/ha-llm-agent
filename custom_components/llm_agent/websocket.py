@@ -52,6 +52,7 @@ from .page import PAGE_SCHEMA, PageError, check as check_page
 from .providers.models import PROVIDER_NAMES, suggestions
 from .store import Refused, Viewer
 from .tools import ToolContext, ToolError
+from .tools.ask import MAX_ANSWER
 from .tools.camera import IMAGE_TYPES, MAX_IMAGE_BYTES
 from .tools.system import AlreadyUndone, restore_snapshot
 
@@ -106,6 +107,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_chat,
         ws_attach,
         ws_approve,
+        ws_answer,
         ws_cancel,
         ws_undo,
         ws_changes,
@@ -443,6 +445,7 @@ def _public(conv: dict[str, Any]) -> dict[str, Any]:
                     "decision": m.get("decision"),
                     "review": m.get("review"),
                     "preview": m["content"][:1500],
+                    **({"question": m["question"]} if m.get("question") else {}),
                     **({"manager": _notes(m)} if m.get("manager") else {}),
                 }
             )
@@ -847,6 +850,35 @@ def ws_approve(
         return
     if run is None or not run.answer(msg["call_id"], msg["approved"], msg["note"][:500]):
         connection.send_error(msg["id"], "not_found", "No pending approval with that id")
+        return
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "llm_agent/answer",
+        vol.Required("conversation_id"): str,
+        vol.Required("call_id"): str,
+        # one of the two: the number of the choice, or the person's own words
+        vol.Exclusive("choice", "answer"): vol.All(int, vol.Range(min=0)),
+        vol.Exclusive("text", "answer"): vol.All(str, vol.Length(min=1, max=MAX_ANSWER)),
+    }
+)
+@_household
+@callback
+def ws_answer(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Answer a question the model asked (tools/ask.py). Never an approval."""
+    agent = _agent(hass)
+    run = agent.runs.get(msg["conversation_id"]) if agent else None
+    viewer = _viewer(hass, connection)
+    if run is not None and (viewer is None or not viewer.sees(run.conv)):
+        run = None
+    if run is None or not run.answer_question(
+        msg["call_id"], msg.get("choice"), msg.get("text", "")
+    ):
+        connection.send_error(msg["id"], "not_found", "That question is no longer open")
         return
     connection.send_result(msg["id"])
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 import json
@@ -176,6 +176,9 @@ class ToolContext:
     # A household member's chat (not an admin's): past_chats and read_chat then show
     # only that person's own chats, as the panel does
     member: bool = False
+    # Puts a question to the person and returns it with their answer. None where nobody
+    # is at a panel to tap one.
+    ask: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]] | None = None
 
 
 @dataclass(slots=True)
@@ -189,6 +192,8 @@ class ToolOutput:
     # (read_chat on a chat that had read web pages or files): the chat counts as
     # tainted from here on, as after a web fetch.
     untrusted: bool = False
+    # A question that was shown to the person, with their answer (tools/ask.py)
+    question: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -292,6 +297,7 @@ def uses_lean_tools(provider_type: str, context_window: int | None) -> bool:
 
 def build_tools(options: dict[str, Any]) -> list[Tool]:
     from . import (
+        ask,
         camera,
         changes,
         chats,
@@ -325,6 +331,7 @@ def build_tools(options: dict[str, Any]) -> list[Tool]:
         *reference.TOOLS,
         *debug.TOOLS,
         *web.web_tools(options),
+        *ask.TOOLS,
         *camera.camera_tools(options),
     ]
     if options.get("allow_shell"):

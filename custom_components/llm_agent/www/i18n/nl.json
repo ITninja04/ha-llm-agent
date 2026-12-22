@@ -313,5 +313,11 @@
   "queue_remove": "Uit de wachtrij halen",
   "rename_chat": "Chat hernoemen",
   "chat_name": "Naam van de chat",
-  "chat_working": "Nog bezig"
+  "chat_working": "Nog bezig",
+  "tool_ask_user": "vraag aan jou",
+  "announce_question": "De assistent vraagt: {question}",
+  "your_answer": "Je antwoord:",
+  "other_answer": "Of typ een ander antwoord",
+  "send_answer": "Antwoord versturen",
+  "no_answer": "Geen antwoord op tijd"
 }

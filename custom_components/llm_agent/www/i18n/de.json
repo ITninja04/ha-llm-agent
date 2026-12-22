@@ -313,5 +313,11 @@
   "queue_remove": "Aus der Warteschlange entfernen",
   "rename_chat": "Chat umbenennen",
   "chat_name": "Chatname",
-  "chat_working": "Arbeitet noch"
+  "chat_working": "Arbeitet noch",
+  "tool_ask_user": "Rückfrage",
+  "announce_question": "Der Assistent fragt: {question}",
+  "your_answer": "Deine Antwort:",
+  "other_answer": "Oder eine andere Antwort eingeben",
+  "send_answer": "Antwort senden",
+  "no_answer": "Keine Antwort in der vorgesehenen Zeit"
 }

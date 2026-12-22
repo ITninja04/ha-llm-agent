@@ -11,7 +11,7 @@ import {
   useExternalStoreRuntime,
 } from "@assistant-ui/react";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
-import type { Item } from "../types";
+import type { Answer, Item } from "../types";
 import { filesIn, fromFile, fromPhoto, photosIn } from "./attachments";
 import { usePanel, useStore } from "./hooks";
 import { wordsOf } from "./store";
@@ -173,6 +173,8 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     queue,
     onReload: () => store.retry(),
     onCancel: () => store.stop(),
+    // toPart puts the item's place in front of its id
+    onAddToolResult: (r) => store.answerQuestion(r.toolCallId.replace(/^\d+:/, ""), r.result as unknown as Answer),
     onRespondToToolApproval: (r) => store.answer(r.approvalId, !!r.approved, r.reason ?? ""),
     adapters: { threadList },
   });

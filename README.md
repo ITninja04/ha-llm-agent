@@ -148,6 +148,10 @@ In the panel:
 - Replies stream as they are written. Each tool call shows as a card you can expand.
 - File edits and deletions show a diff and wait for approval. Changes to files,
   automations and dashboards get an **Undo** button.
+- When your answer changes what it does next, the AI can ask you a question with answers to
+  tap, or a box for your own words. It waits up to 10 minutes, also while the panel is
+  closed. An answer never counts as an approval. Chats started by automations, voice and
+  AI Tasks don't ask, because nobody is there to tap.
 - Type `@` to pick an entity, area or device. The box and your sent message show its name
   (as a chip once sent, with the id on hover), and the exact id goes to the AI, so it
   doesn't have to search for it.

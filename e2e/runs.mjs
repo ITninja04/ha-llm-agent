@@ -68,12 +68,13 @@ await panel.locator("button.stop").waitFor({ state: "detached", timeout: 15000 }
  * inside each run: t for a call, n for a note. */
 const drawn = () =>
   panel.locator(".messages").evaluate((list) => {
-    const rows = [...list.querySelectorAll(".tool-run, .tool, .notice, .msg.assistant")].filter(
+    const rows = [...list.querySelectorAll(".tool-run, .tool, .notice, .question, .msg.assistant")].filter(
       (el) => !el.parentElement.closest(".tool-run"),
     );
     return rows
       .map((el) => {
         if (el.matches(".notice")) return `note(${el.querySelector("summary")?.textContent ?? el.textContent})`;
+        if (el.matches(".question")) return "question";
         if (!el.matches(".tool-run")) return el.matches(".tool") ? "tool" : "text";
         const steps = [...el.querySelectorAll(".tool, .step-note")];
         return `run(${steps.map((s) => (s.matches(".tool") ? "t" : "n")).join("")})`;
@@ -109,6 +110,57 @@ await card.locator("summary").first().click();
 if (!(await card.locator(".full-name").innerText()).includes("mcp_01MA8RBE7F4M6YFJX70F7SFJRH_context7_read-code"))
   await fail("the opened card does not show the tool's full name");
 await page.screenshot({ path: `${shots}/llm-agent-14b-managed-run-open.png` });
+
+// A question with answers to tap, with the Manager still on.
+const question = panel.locator(".question").last();
+const idle = () => panel.locator("button.stop").waitFor({ state: "detached", timeout: 15000 });
+async function ask() {
+  await panel.getByRole("button", { name: "New chat" }).first().click();
+  await fill("question run please");
+  await box.press("Enter");
+  await question.getByText("Which lamp do you mean?").waitFor({ timeout: 30000 });
+}
+const isRows = async (want, when) => {
+  const rows = await drawn();
+  if (rows !== want) await fail(`${when}, the rows are\n  ${rows}\nand not\n  ${want}`);
+};
+await ask();
+await page.screenshot({ path: `${shots}/llm-agent-15-question.png` });
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: `${shots}/llm-agent-15b-question-phone.png` });
+const wide = await question.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth);
+if (wide) await fail("the question is wider than the phone's screen");
+await page.setViewportSize({ width: 1280, height: 800 });
+// it waits while the panel is closed
+await page.reload();
+await question.getByRole("button", { name: "Shelf" }).waitFor({ timeout: 60000 });
+// by keyboard, and the focus must not fall out of the panel with the button
+await question.getByRole("button", { name: "Desk" }).focus();
+await page.keyboard.press("Tab");
+await page.keyboard.press("Enter");
+await question.locator('[data-state="receipt"]').waitFor({ timeout: 5000 });
+await panel.getByText("I was told: The user chose: Shelf.").waitFor({ timeout: 30000 });
+await idle();
+// the two calls and the Manager's note are one row, and the question stands outside it
+await isRows("run(ttn) question text", "after an answer");
+await page.screenshot({ path: `${shots}/llm-agent-15c-question-answered.png` });
+await page.reload();
+await panel.getByText("I was told: The user chose: Shelf.").waitFor({ timeout: 60000 });
+await isRows("run(ttn) question text", "after an answer and a reload");
+if (!(await question.innerText()).includes("Shelf") || (await question.getByRole("button").count()))
+  await fail("the reloaded question does not show its answer alone");
+
+await ask();
+await question.getByPlaceholder("Or type another answer").fill("the one on the floor");
+await question.getByRole("button", { name: "Send answer" }).click();
+await panel.getByText("I was told: The user typed their own answer: the one on the floor.").waitFor({ timeout: 30000 });
+await idle();
+
+// Stop ends the wait and takes the answers away
+await ask();
+await panel.locator("button.stop").click();
+await idle();
+if (await panel.getByRole("button", { name: "Desk" }).count()) await fail("a stopped question can still be answered");
 
 const wrong = await errors.all();
 if (wrong.length) await fail(`page errors:\n${wrong.join("\n")}`);

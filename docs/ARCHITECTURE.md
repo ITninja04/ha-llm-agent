@@ -131,6 +131,7 @@ and OpenRouter (chat completions with the image modality); `image_model_for` in
 | hacs | search, install, update (only if HACS is installed) | install/update; full backup first |
 | shell | run a command with a timeout, cwd `/config` | always; tool exists only when enabled in options (warning shown) |
 | chats | `past_chats` (find earlier chats by text, date, source) and `read_chat` (condensed transcript, paged at about 12000 characters); `tools/chats.py` | never (read). Same visibility as the panel (`store.Viewer`), and an id the person may not see reads as not found. Reading a chat that read outside content taints this one. Not in the lean set; household members get them for their own chats |
+| question | `ask_user` (one question, 2 to 6 choices, and the person's own words unless `allow_text` is false); `tools/ask.py` | never (read), and never a permission: answers live in `ChatRun.questions`, which the approval path does not read. Waits as long as an approval, and an unanswered one ends further questions in that turn. A question that was shown does not count against the tool budget. A change in the same step, after the question, is refused, because it was written before the answer. Not offered to `llm_agent.ask` runs or in the lean set, and Assist and AI Tasks use none of these tools |
 
 Safety limits are settings (owner 2026-10-20: "idk if we want the limits so hard").
 They default to on and apply in every approval mode, including autopilot:

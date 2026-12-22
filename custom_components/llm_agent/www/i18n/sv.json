@@ -313,5 +313,11 @@
   "queue_remove": "Ta bort från kön",
   "rename_chat": "Byt namn på chatten",
   "chat_name": "Chattens namn",
-  "chat_working": "Arbetar fortfarande"
+  "chat_working": "Arbetar fortfarande",
+  "tool_ask_user": "fråga till dig",
+  "announce_question": "Assistenten frågar: {question}",
+  "your_answer": "Ditt svar:",
+  "other_answer": "Eller skriv ett annat svar",
+  "send_answer": "Skicka svar",
+  "no_answer": "Inget svar i tid"
 }
